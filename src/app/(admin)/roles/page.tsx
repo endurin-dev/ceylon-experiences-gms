@@ -1,12 +1,32 @@
-import { ShieldCheck } from "lucide-react";
-import { ModulePlaceholder } from "@/components/ui/module-placeholder";
+"use client";
 
-export default function Page() {
-  return (
-    <ModulePlaceholder
-      icon={ShieldCheck}
-      title="Roles and Permissions"
-      description="Configure roles and per-module view/create/edit/delete/import/export permissions."
-    />
-  );
+import { useCallback, useEffect, useState } from "react";
+import { Loader2, Plus, Save, Trash2 } from "lucide-react";
+
+type Permission = { module: string; canView: boolean; canCreate: boolean; canEdit: boolean; canDelete: boolean; canImport: boolean; canExport: boolean };
+type Role = { id: string; name: string; description: string | null; isSystem: boolean; _count: { users: number }; permissions: Permission[] };
+const ACTIONS = ["canView", "canCreate", "canEdit", "canDelete", "canImport", "canExport"] as const;
+
+export default function RolesPage() {
+  const [roles, setRoles] = useState<Role[]>([]); const [modules, setModules] = useState<string[]>([]); const [selected, setSelected] = useState<Role | null>(null); const [name, setName] = useState(""); const [description, setDescription] = useState(""); const [matrix, setMatrix] = useState<Record<string, Permission>>({}); const [loading, setLoading] = useState(true); const [saving, setSaving] = useState(false); const [error, setError] = useState<string | null>(null);
+  const load = useCallback(async () => { setLoading(true); try { const response = await fetch("/api/roles"); const json = await response.json(); if (!response.ok) throw new Error(json.error ?? "Failed to load roles"); setRoles(json.roles); setModules(json.modules); setError(null); } catch (e) { setError(e instanceof Error ? e.message : "Failed to load roles"); } finally { setLoading(false); } }, []);
+  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    if (selected || !roles[0] || modules.length === 0) return;
+    const role = roles[0];
+    setSelected(role);
+    setName(role.name);
+    setDescription(role.description ?? "");
+    const next: Record<string, Permission> = {};
+    modules.forEach((module) => {
+      next[module] = role.permissions.find((permission) => permission.module === module) ?? { module, canView: false, canCreate: false, canEdit: false, canDelete: false, canImport: false, canExport: false };
+    });
+    setMatrix(next);
+  }, [modules, roles, selected]);
+  function select(role: Role, moduleList = modules) { setSelected(role); setName(role.name); setDescription(role.description ?? ""); const next: Record<string, Permission> = {}; moduleList.forEach((module) => { const existing = role.permissions.find((permission) => permission.module === module); next[module] = existing ?? { module, canView: false, canCreate: false, canEdit: false, canDelete: false, canImport: false, canExport: false }; }); setMatrix(next); }
+  function toggle(module: string, action: typeof ACTIONS[number]) { setMatrix((current) => ({ ...current, [module]: { ...current[module], [action]: !current[module][action] } })); }
+  async function save() { if (!selected || !name.trim()) return; setSaving(true); try { const response = await fetch(`/api/roles/${selected.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, description }) }); if (!response.ok) throw new Error((await response.json()).error ?? "Failed to save role"); const permissionResponse = await fetch(`/api/roles/${selected.id}/permissions`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ permissions: Object.values(matrix) }) }); if (!permissionResponse.ok) throw new Error((await permissionResponse.json()).error ?? "Failed to save permissions"); await load(); } catch (e) { setError(e instanceof Error ? e.message : "Failed to save role"); } finally { setSaving(false); } }
+  async function addRole() { const roleName = window.prompt("New role name"); if (!roleName?.trim()) return; const response = await fetch("/api/roles", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: roleName }) }); const json = await response.json(); if (!response.ok) { setError(json.error ?? "Failed to create role"); return; } await load(); select({ ...json, _count: { users: 0 }, permissions: [] }); }
+  async function removeRole() { if (!selected || !window.confirm(`Delete ${selected.name}?`)) return; const response = await fetch(`/api/roles/${selected.id}`, { method: "DELETE" }); const json = await response.json(); if (!response.ok) { setError(json.error ?? "Failed to delete role"); return; } setSelected(null); await load(); }
+  return <div className="mx-auto max-w-7xl space-y-6"><div className="flex items-center justify-between"><div><h1 className="text-xl font-semibold text-neutral-900 dark:text-neutral-100">Roles and Permissions</h1><p className="text-sm text-neutral-500">Control what each staff role can access and change.</p></div><button onClick={addRole} className="flex items-center gap-2 rounded-lg bg-brand-600 px-3 py-2 text-sm text-white"><Plus size={15} />Add role</button></div>{error && <p className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}{loading ? <div className="flex justify-center py-16"><Loader2 className="animate-spin" /></div> : <div className="grid gap-6 lg:grid-cols-[260px_1fr]"><aside className="space-y-2">{roles.map((role) => <button key={role.id} onClick={() => select(role)} className={`w-full rounded-lg border p-3 text-left ${selected?.id === role.id ? "border-brand-500 bg-brand-50 dark:bg-brand-900/20" : "border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-950"}`}><p className="font-medium">{role.name}</p><p className="text-xs text-neutral-500">{role._count.users} user{role._count.users === 1 ? "" : "s"}{role.isSystem ? " · System" : ""}</p></button>)}</aside>{selected && <section className="space-y-5 rounded-xl border bg-white p-5 dark:border-neutral-800 dark:bg-neutral-950"><div className="grid gap-4 sm:grid-cols-2"><label className="text-sm">Role name<input disabled={selected.isSystem} value={name} onChange={(e) => setName(e.target.value)} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm disabled:bg-neutral-100 dark:bg-neutral-900" /></label><label className="text-sm">Description<input value={description} onChange={(e) => setDescription(e.target.value)} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm dark:bg-neutral-900" /></label></div><div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead className="border-b text-xs uppercase text-neutral-500"><tr><th className="px-3 py-3">Module</th>{ACTIONS.map((action) => <th key={action} className="px-3 py-3 text-center">{action.replace("can", "")}</th>)}</tr></thead><tbody className="divide-y">{modules.map((module) => <tr key={module}><td className="px-3 py-3 font-medium">{module}</td>{ACTIONS.map((action) => <td key={action} className="px-3 py-3 text-center"><input type="checkbox" checked={Boolean(matrix[module]?.[action])} onChange={() => toggle(module, action)} /></td>)}</tr>)}</tbody></table></div><div className="flex justify-between"><button onClick={removeRole} disabled={selected.isSystem} className="flex items-center gap-2 rounded-lg border border-red-200 px-3 py-2 text-sm text-red-600 disabled:opacity-40"><Trash2 size={14} />Delete role</button><button onClick={save} disabled={saving} className="flex items-center gap-2 rounded-lg bg-brand-600 px-4 py-2 text-sm text-white">{saving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}Save permissions</button></div></section>}</div>}</div>;
 }

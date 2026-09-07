@@ -57,6 +57,24 @@ interface GuideBooking {
   hotel: { id: string; name: string; city: string | null; phoneNumber: string | null } | null;
 }
 
+interface GuideExcursionReservation {
+  id: string;
+  reservedDate: string;
+  status: string;
+  notes: string | null;
+  excursion: { title: string; location: string | null };
+  guest: { fullName: string; phoneNumber: string | null; email: string | null };
+}
+
+interface GuideServiceReservation {
+  id: string;
+  reservedDate: string;
+  status: string;
+  notes: string | null;
+  service: { title: string; category: string };
+  guest: { fullName: string; phoneNumber: string | null; email: string | null };
+}
+
 function formatDate(value: string | null) {
   if (!value) return "—";
   const d = new Date(value);
@@ -354,16 +372,22 @@ export default function GuideDashboardPage() {
   const [tab, setTab] = useState<"today" | "upcoming">("today");
   const [contactTab, setContactTab] = useState<"completed" | "missing-whatsapp" | "missing-email">("completed");
   const [tabInitialized, setTabInitialized] = useState(false);
+  const [excursionReservations, setExcursionReservations] = useState<GuideExcursionReservation[]>([]);
+  const [serviceReservations, setServiceReservations] = useState<GuideServiceReservation[]>([]);
 
   const load = useCallback(async (isRefresh = false) => {
     if (isRefresh) setRefreshing(true);
     else setLoading(true);
     setError(null);
     try {
-      const res = await fetch("/api/guide/bookings");
-      if (!res.ok) throw new Error("Couldn't load your assignments. Pull to try again.");
-      const json = await res.json();
-      setBookings(json.bookings);
+      const [bookingRes, excursionRes, serviceRes] = await Promise.all([fetch("/api/guide/bookings"), fetch("/api/guide/excursion-reservations"), fetch("/api/guide/service-reservations")]);
+      if (!bookingRes.ok || !excursionRes.ok || !serviceRes.ok) throw new Error("Couldn't load your assignments. Pull to try again.");
+      const bookingJson = await bookingRes.json();
+      const excursionJson = await excursionRes.json();
+      const serviceJson = await serviceRes.json();
+      setBookings(bookingJson.bookings);
+      setExcursionReservations(excursionJson.reservations);
+      setServiceReservations(serviceJson.reservations);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn't load your assignments. Pull to try again.");
     } finally {
@@ -535,6 +559,30 @@ export default function GuideDashboardPage() {
             </div>
           ))}
       </div>
+
+      <section className="space-y-3 px-4 pt-2">
+        <div className="flex items-center justify-between">
+          <h2 className="text-[17px] font-semibold" style={{ color: TEXT }}>Reserved excursions</h2>
+          <span className="rounded-full px-2 py-1 text-[11px] font-semibold" style={{ backgroundColor: `${ACCENT}22`, color: ACCENT }}>{excursionReservations.length}</span>
+        </div>
+        {excursionReservations.length === 0 ? (
+          <p className="rounded-2xl px-4 py-4 text-[13px]" style={{ backgroundColor: SURFACE, color: TEXT_TERTIARY }}>No excursion reservations assigned to you.</p>
+        ) : (
+          excursionReservations.map((reservation) => (
+            <div key={reservation.id} className="rounded-2xl p-4" style={{ backgroundColor: SURFACE, border: `1px solid ${BORDER}` }}>
+              <div className="flex items-start justify-between gap-3"><div><p className="text-[15px] font-semibold" style={{ color: TEXT }}>{reservation.excursion.title}</p><p className="mt-1 text-[12px]" style={{ color: TEXT_SECONDARY }}>{reservation.excursion.location ?? "No location"} · {formatDate(reservation.reservedDate)}</p></div><span className="rounded-full px-2 py-1 text-[10px] font-semibold" style={{ backgroundColor: `${ACCENT}22`, color: ACCENT }}>{reservation.status}</span></div>
+              <p className="mt-3 text-[13px]" style={{ color: TEXT_SECONDARY }}>{reservation.guest.fullName}</p>
+              <p className="mt-1 text-[12px]" style={{ color: TEXT_TERTIARY }}>{reservation.guest.phoneNumber ?? reservation.guest.email ?? "No contact details"}</p>
+              {reservation.notes && <p className="mt-3 rounded-xl px-3 py-2 text-[12px]" style={{ backgroundColor: SURFACE_RAISED, color: TEXT_SECONDARY }}>Note: {reservation.notes}</p>}
+            </div>
+          ))
+        )}
+      </section>
+
+      <section className="space-y-3 px-4 pt-2">
+        <div className="flex items-center justify-between"><h2 className="text-[17px] font-semibold" style={{ color: TEXT }}>Reserved services</h2><span className="rounded-full px-2 py-1 text-[11px] font-semibold" style={{ backgroundColor: `${ACCENT}22`, color: ACCENT }}>{serviceReservations.length}</span></div>
+        {serviceReservations.length === 0 ? <p className="rounded-2xl px-4 py-4 text-[13px]" style={{ backgroundColor: SURFACE, color: TEXT_TERTIARY }}>No service requests assigned to you.</p> : serviceReservations.map((reservation) => <div key={reservation.id} className="rounded-2xl p-4" style={{ backgroundColor: SURFACE, border: `1px solid ${BORDER}` }}><div className="flex items-start justify-between gap-3"><div><p className="text-[15px] font-semibold" style={{ color: TEXT }}>{reservation.service.title}</p><p className="mt-1 text-[12px]" style={{ color: TEXT_SECONDARY }}>{reservation.service.category} · {formatDate(reservation.reservedDate)}</p></div><span className="rounded-full px-2 py-1 text-[10px] font-semibold" style={{ backgroundColor: `${ACCENT}22`, color: ACCENT }}>{reservation.status}</span></div><p className="mt-3 text-[13px]" style={{ color: TEXT_SECONDARY }}>{reservation.guest.fullName}</p><p className="mt-1 text-[12px]" style={{ color: TEXT_TERTIARY }}>{reservation.guest.phoneNumber ?? reservation.guest.email ?? "No contact details"}</p>{reservation.notes && <p className="mt-3 rounded-xl px-3 py-2 text-[12px]" style={{ backgroundColor: SURFACE_RAISED, color: TEXT_SECONDARY }}>Note: {reservation.notes}</p>}</div>)}
+      </section>
 
       {qrBooking && <GuestQrModal booking={qrBooking} onClose={() => setQrBooking(null)} />}
     </div>

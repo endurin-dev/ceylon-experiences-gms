@@ -23,7 +23,7 @@ function TrustChip({ icon: Icon, label }: { icon: React.ElementType; label: stri
 
 export default function GuestLoginPage() {
   const router = useRouter();
-  const [phone, setPhone] = useState("");
+  const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -37,7 +37,7 @@ export default function GuestLoginPage() {
       const res = await fetch("/api/guest/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ phone, password }),
+        body: JSON.stringify({ username, password }),
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error ?? "Login failed");
@@ -109,14 +109,13 @@ export default function GuestLoginPage() {
           )}
 
           <div className="space-y-1.5">
-            <label className="text-[13px] font-medium text-white/50">WhatsApp number</label>
+            <label className="text-[13px] font-medium text-white/50">Username</label>
             <input
-              type="tel"
-              inputMode="tel"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              autoComplete="tel"
-              placeholder="+94 77 123 4567"
+              type="text"
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              autoComplete="username"
+              placeholder="yourname"
               className="w-full rounded-[14px] border border-white/[0.12] bg-white/[0.05] px-4 py-3 text-[16px] text-white placeholder:text-white/25 outline-none backdrop-blur-md transition focus:border-[#0A84FF]/50 focus:bg-white/[0.08] focus:ring-2 focus:ring-[#0A84FF]/25"
             />
           </div>

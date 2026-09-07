@@ -37,9 +37,12 @@ interface BookingDetail {
   guest: {
     id: string;
     fullName: string;
+    username: string | null;
     passportNumber: string | null;
     nationality: string | null;
     phoneNumber: string | null;
+    imoNumber: string | null;
+    telegramUsername: string | null;
     email: string | null;
     country: string | null;
   } | null;
@@ -106,7 +109,7 @@ export default function BookingDetailPage() {
     // Built client-side so it always reflects the actual host (localhost
     // while developing, the real domain once deployed) rather than a
     // hardcoded env var that's easy to forget to set.
-    setScanUrl(`${window.location.origin}/bookings/${id}`);
+    setScanUrl(`${window.location.origin}/guest/verify/${id}`);
   }, [id]);
 
   useEffect(() => {
@@ -223,7 +226,10 @@ export default function BookingDetailPage() {
         <Field label="All travellers on booking" value={booking.clientsNameRaw} />
         <Field label="Passport" value={booking.guest?.passportNumber} />
         <Field label="Nationality" value={booking.guest?.nationality} />
-        <Field label="Phone" value={booking.guest?.phoneNumber} />
+        <Field label="Username" value={booking.guest?.username} />
+        <Field label="WhatsApp" value={booking.guest?.phoneNumber} />
+        <Field label="IMO" value={booking.guest?.imoNumber} />
+        <Field label="Telegram" value={booking.guest?.telegramUsername} />
         <Field label="Email" value={booking.guest?.email} />
         <Field label="PAX adults" value={booking.paxAdults} />
         <Field label="PAX children" value={booking.paxChildren} />

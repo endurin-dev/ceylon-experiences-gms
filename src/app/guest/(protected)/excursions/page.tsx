@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, useCallback } from "react";
-import { Loader2, MapPin, Clock, Gauge, Compass, Check } from "lucide-react";
+import { Loader2, MapPin, Clock, Gauge, Compass, Check, ChevronDown, ChevronUp, CalendarDays } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /* ---------- types ----------
@@ -42,87 +42,6 @@ const GLASS =
 const GLASS_BLUE =
   "border border-[#0A84FF]/40 bg-[#0A84FF]/[0.18] text-[#8FC1FF] backdrop-blur-xl shadow-[inset_0_1px_0_0_rgba(255,255,255,0.16),0_4px_18px_-4px_rgba(10,132,255,0.45)]";
 
-/* ---------- hardcoded sample data ----------
-   Drop-in stand-in for the API response. Shaped exactly like
-   { excursions: GuestExcursion[] } so swapping the fetch call back on in
-   `load()` below is a one-line change. */
-
-const SAMPLE_EXCURSIONS: GuestExcursion[] = [
-  {
-    id: "exc-sigiriya",
-    title: "Sigiriya Rock Fortress Sunrise Climb",
-    description:
-      "Climb the ancient rock fortress before dawn, past the ruined frescoes and lion's-paw gate, for sunrise views over the jungle.",
-    imageUrl: "https://images.unsplash.com/photo-1612862862126-865765df2ded?q=80&w=774&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D",
-    category: "Cultural",
-    location: "Sigiriya",
-    durationHours: 4,
-    difficulty: "MODERATE",
-    price: 45,
-    currency: "$",
-  },
-  {
-    id: "exc-yala",
-    title: "Yala National Park Safari",
-    description: "Half-day jeep safari through Yala in search of leopards, elephants, and sloth bears, with an experienced local tracker.",
-    imageUrl: "https://images.unsplash.com/photo-1516426122078-c23e76319801?q=80&w=1200",
-    category: "Wildlife",
-    location: "Yala",
-    durationHours: 5,
-    difficulty: "EASY",
-    price: 60,
-    currency: "$",
-  },
-  {
-    id: "exc-ella",
-    title: "Nine Arch Bridge & Little Adam's Peak Hike",
-    description: "A scenic walk through tea country to the iconic Nine Arch Bridge, followed by a gentle sunset hike up Little Adam's Peak.",
-    imageUrl: "https://images.unsplash.com/photo-1566296314736-6eaac1ca0cb9?q=80&w=1200",
-    category: "Adventure",
-    location: "Ella",
-    durationHours: 3,
-    difficulty: "EASY",
-    price: 25,
-    currency: "$",
-  },
-  {
-    id: "exc-whales",
-    title: "Mirissa Whale & Dolphin Watching",
-    description: "Early-morning boat trip off Mirissa to spot blue whales, sperm whales, and pods of spinner dolphins in open water.",
-    imageUrl: "https://images.unsplash.com/photo-1568430462989-44163eb1752f?q=80&w=1200",
-    category: "Wildlife",
-    location: "Mirissa",
-    durationHours: 4,
-    difficulty: "MODERATE",
-    price: 55,
-    currency: "$",
-  },
-  {
-    id: "exc-spa",
-    title: "Ayurvedic Spa & Herbal Steam Ritual",
-    description: "Traditional Ayurvedic massage and herbal steam treatment at a beachside wellness spa, finished with a coconut-oil head massage.",
-    imageUrl: "https://images.unsplash.com/photo-1544161515-4ab6ce6db874?q=80&w=1200",
-    category: "Relaxation",
-    location: "Bentota",
-    durationHours: 2,
-    difficulty: "EASY",
-    price: 40,
-    currency: "$",
-  },
-  {
-    id: "exc-tea",
-    title: "Nuwara Eliya Tea Plantation Tour",
-    description: "Walk through terraced tea gardens, tour a working factory, and finish with a tasting of freshly brewed Ceylon high-grown tea.",
-    imageUrl: "https://images.unsplash.com/photo-1563822249366-3efb23b8e0c9?q=80&w=1200",
-    category: "Cultural",
-    location: "Nuwara Eliya",
-    durationHours: 3,
-    difficulty: "EASY",
-    price: 20,
-    currency: "$",
-  },
-];
-
 /* ---------- primitives ---------- */
 
 function SectionHeader({ children }: { children: React.ReactNode }) {
@@ -147,11 +66,14 @@ function ExcursionCard({
   reserved,
 }: {
   excursion: GuestExcursion;
-  onReserve: (id: string) => void;
+  onReserve: (id: string, date: string) => void;
   reserving: boolean;
   reserved: boolean;
 }) {
   const difficulty = excursion.difficulty ? DIFFICULTY[excursion.difficulty] : null;
+  const [expanded, setExpanded] = useState(false);
+  const [reservedDate, setReservedDate] = useState("");
+  const today = new Date().toISOString().slice(0, 10);
 
   return (
     <div className={cn("overflow-hidden rounded-[20px]", GLASS)}>
@@ -177,7 +99,12 @@ function ExcursionCard({
       </div>
 
       <div className="space-y-3 p-4">
-        <p className="line-clamp-2 text-[13px] leading-snug text-white/50">{excursion.description}</p>
+        <div>
+          <p className={cn("text-[13px] leading-snug text-white/50", !expanded && "line-clamp-2")}>{excursion.description}</p>
+          <button type="button" onClick={() => setExpanded((value) => !value)} className="mt-1 flex items-center gap-1 text-[12px] font-medium text-[#8FC1FF]">
+            {expanded ? <>Show less <ChevronUp size={13} /></> : <>View more <ChevronDown size={13} /></>}
+          </button>
+        </div>
 
         <div className="flex flex-wrap gap-1.5">
           {excursion.durationHours != null && (
@@ -191,9 +118,14 @@ function ExcursionCard({
           {excursion.location && <Tag icon={MapPin}>{excursion.location}</Tag>}
         </div>
 
+        <label className="block text-[12px] font-medium text-white/45">
+          <span className="mb-1 flex items-center gap-1"><CalendarDays size={13} />Choose a date</span>
+          <input type="date" min={today} value={reservedDate} onChange={(event) => setReservedDate(event.target.value)} disabled={reserving || reserved} className="w-full rounded-[12px] border border-white/[0.12] bg-white/[0.07] px-3 py-2.5 text-[14px] text-white outline-none" />
+        </label>
+
         <button
-          onClick={() => onReserve(excursion.id)}
-          disabled={reserving || reserved}
+          onClick={() => onReserve(excursion.id, reservedDate)}
+          disabled={reserving || reserved || !reservedDate}
           className={cn(
             "flex w-full items-center justify-center gap-2 rounded-[14px] py-3 text-[15px] font-semibold transition active:scale-[0.98] disabled:opacity-60",
             reserved ? "border border-[#30D158]/35 bg-[#30D158]/[0.14] text-[#30D158] backdrop-blur-xl shadow-[inset_0_1px_0_0_rgba(255,255,255,0.12)]" : GLASS_BLUE
@@ -229,16 +161,12 @@ export default function GuestExcursionsPage() {
     setLoading(true);
     setError(null);
     try {
-      // TODO: swap back to the real API once it's ready —
-      //
-      // const res = await fetch("/api/guest/excursions");
-      // if (!res.ok) throw new Error("Couldn't load excursions. Pull down to try again.");
-      // const json = await res.json();
-      // setExcursions(json.excursions);
-
-      // Hardcoded sample data for now:
-      await new Promise((r) => setTimeout(r, 300));
-      setExcursions(SAMPLE_EXCURSIONS);
+      const [excursionRes, reservationRes] = await Promise.all([fetch("/api/guest/excursions"), fetch("/api/guest/excursion-reservations")]);
+      if (!excursionRes.ok || !reservationRes.ok) throw new Error("Couldn't load excursions. Pull down to try again.");
+      const excursionJson = await excursionRes.json();
+      const reservationJson = await reservationRes.json();
+      setExcursions(excursionJson.excursions);
+      setReservedIds(new Set(reservationJson.reservations.map((reservation: { excursionId: string }) => reservation.excursionId)));
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn't load excursions.");
     } finally {
@@ -250,23 +178,19 @@ export default function GuestExcursionsPage() {
     load();
   }, [load]);
 
-  async function handleReserve(excursionId: string) {
+  async function handleReserve(excursionId: string, reservedDate: string) {
     setReservingId(excursionId);
     try {
-      // TODO: swap back to the real API once it's ready —
-      //
-      // const res = await fetch("/api/guest/excursion-bookings", {
-      //   method: "POST",
-      //   headers: { "Content-Type": "application/json" },
-      //   body: JSON.stringify({ excursionId }),
-      // });
-      // if (!res.ok) throw new Error();
-
-      // Hardcoded stand-in for now:
-      await new Promise((r) => setTimeout(r, 500));
+      const res = await fetch("/api/guest/excursion-reservations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ excursionId, reservedDate }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error ?? "Couldn't request that excursion.");
       setReservedIds((prev) => new Set(prev).add(excursionId));
-    } catch {
-      setError("Couldn't request that excursion. Try again in a moment.");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn't request that excursion. Try again in a moment.");
     } finally {
       setReservingId(null);
     }

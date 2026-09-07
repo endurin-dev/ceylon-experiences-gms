@@ -8,9 +8,12 @@ import { ArrowLeft, Loader2 } from "lucide-react";
 interface GuestDetail {
   id: string;
   fullName: string;
+  username: string | null;
   passportNumber: string | null;
   nationality: string | null;
   phoneNumber: string | null;
+  imoNumber: string | null;
+  telegramUsername: string | null;
   email: string | null;
   country: string | null;
   arrivalDate: string | null;
@@ -108,7 +111,10 @@ export default function GuestDetailPage() {
           <Field label="Passport" value={guest.passportNumber} />
           <Field label="Nationality" value={guest.nationality} />
           <Field label="Country" value={guest.country} />
-          <Field label="Phone" value={guest.phoneNumber} />
+          <Field label="Username" value={guest.username} />
+          <Field label="WhatsApp" value={guest.phoneNumber} />
+          <Field label="IMO" value={guest.imoNumber} />
+          <Field label="Telegram" value={guest.telegramUsername} />
           <Field label="Email" value={guest.email} />
           <Field label="Arrival" value={formatDate(guest.arrivalDate)} />
           <Field label="Departure" value={formatDate(guest.departureDate)} />

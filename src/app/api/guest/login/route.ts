@@ -5,15 +5,17 @@ import { signGuestSession, normalizePhone, GUEST_COOKIE_NAME, GUEST_COOKIE_MAX_A
 
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => null);
+  const username = typeof body?.username === "string" ? body.username.trim() : "";
   const phone = typeof body?.phone === "string" ? body.phone.trim() : "";
   const password = typeof body?.password === "string" ? body.password : "";
 
-  if (!phone || !password) {
-    return NextResponse.json({ error: "Phone number and password are required" }, { status: 400 });
+  if ((!username && !phone) || !password) {
+    return NextResponse.json({ error: "Username or WhatsApp number and password are required" }, { status: 400 });
   }
 
-  const phoneNormalized = normalizePhone(phone);
-  const guest = await prisma.guest.findFirst({ where: { phoneNormalized } });
+  const guest = username
+    ? await prisma.guest.findUnique({ where: { username } })
+    : await prisma.guest.findFirst({ where: { phoneNormalized: normalizePhone(phone) } });
 
   // Same error whether the number isn't found, has no password set yet, or
   // the password is wrong — don't leak which case it is.

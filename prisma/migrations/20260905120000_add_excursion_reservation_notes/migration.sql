@@ -1,0 +1,1 @@
+ALTER TABLE "ExcursionReservation" ADD COLUMN "notes" TEXT;
