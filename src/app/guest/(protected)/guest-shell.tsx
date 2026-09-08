@@ -19,7 +19,7 @@ const TABS = [
   { href: "/guest/dashboard", label: "Trip", icon: Home },
   { href: "/guest/excursions", label: "Excursions", icon: Compass },
   { href: "/guest/services", label: "Services", icon: ConciergeBell },
-  { href: "/guest/feedback", label: "Feedback", icon: LifeBuoy },
+  { href: "/guest/feedback", label: "Chat", icon: LifeBuoy },
 ] as const;
 
 export default function GuestShell({
