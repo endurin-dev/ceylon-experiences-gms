@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Home, Compass, ConciergeBell, LifeBuoy, LogOut } from "lucide-react";
+import { Home, Compass, ConciergeBell, LifeBuoy, LogOut, Car } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /**
@@ -16,10 +16,11 @@ import { cn } from "@/lib/utils";
  */
 
 const TABS = [
-  { href: "/guest/dashboard", label: "Trip", icon: Home },
-  { href: "/guest/excursions", label: "Excursions", icon: Compass },
-  { href: "/guest/services", label: "Services", icon: ConciergeBell },
-  { href: "/guest/feedback", label: "Chat", icon: LifeBuoy },
+  { href: "/guest/dashboard", label: "Поездка", icon: Home },
+  { href: "/guest/excursions", label: "Экскурсии", icon: Compass },
+  { href: "/guest/services", label: "Услуги", icon: ConciergeBell },
+  { href: "/guest/transport", label: "Транспорт", icon: Car },
+  { href: "/guest/feedback", label: "Чат", icon: LifeBuoy },
 ] as const;
 
 export default function GuestShell({
@@ -71,14 +72,14 @@ export default function GuestShell({
               <Link
                 key={href}
                 href={href}
-                className="flex flex-1 flex-col items-center gap-0.5 py-2 active:opacity-50"
+                className="flex min-w-0 flex-1 flex-col items-center gap-0.5 py-2 active:opacity-50"
               >
                 <Icon
                   size={23}
                   strokeWidth={active ? 2.3 : 1.8}
                   className={active ? "text-[#5AA6FF] drop-shadow-[0_0_6px_rgba(10,132,255,0.55)]" : "text-white/35"}
                 />
-                <span className={cn("text-[10px]", active ? "font-semibold text-[#5AA6FF]" : "font-medium text-white/35")}>
+                <span className={cn("max-w-full truncate text-[10px]", active ? "font-semibold text-[#5AA6FF]" : "font-medium text-white/35")}>
                   {label}
                 </span>
               </Link>
@@ -87,11 +88,11 @@ export default function GuestShell({
 
           <button
             onClick={handleLogout}
-            aria-label="Log out"
-            className="flex flex-1 flex-col items-center gap-0.5 py-2 active:opacity-50"
+            aria-label="Выйти"
+            className="flex min-w-0 flex-1 flex-col items-center gap-0.5 py-2 active:opacity-50"
           >
             <LogOut size={23} strokeWidth={1.8} className="text-[#FF6961]" />
-            <span className="text-[10px] font-medium text-[#FF6961]">Log out</span>
+            <span className="text-[10px] font-medium text-[#FF6961]">Выйти</span>
           </button>
         </div>
       </nav>

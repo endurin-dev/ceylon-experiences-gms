@@ -2,24 +2,19 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, Eye, EyeOff, Palmtree, ShieldCheck, Headset, Star } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { Playfair_Display } from "next/font/google";
 
-const GLASS =
-  "border border-white/[0.10] bg-white/[0.055] backdrop-blur-xl shadow-[inset_0_1px_0_0_rgba(255,255,255,0.10),0_8px_30px_-8px_rgba(0,0,0,0.6)]";
+const display = Playfair_Display({
+  subsets: ["latin", "cyrillic"],
+  weight: ["700", "800"],
+});
 
-/* Glassy blue — translucent tint instead of a solid fill */
-const GLASS_BLUE =
-  "border border-[#0A84FF]/40 bg-[#0A84FF]/[0.18] text-white backdrop-blur-xl shadow-[inset_0_1px_0_0_rgba(255,255,255,0.16),0_4px_18px_-4px_rgba(10,132,255,0.45)]";
+/* Palette (same as the registration form): lagoon + mango sunset
+   lagoon deep #0B3A40   lagoon #14656B   mint mist #EAF5F2
+   mango #FF9F43         coral #FF5E5B    ink #0F2A2E */
 
-function TrustChip({ icon: Icon, label }: { icon: React.ElementType; label: string }) {
-  return (
-    <span className="flex items-center gap-1.5 rounded-full border border-white/[0.10] bg-white/[0.05] px-3 py-1.5 text-[11px] font-medium text-white/55 backdrop-blur-md">
-      <Icon size={12} className="text-[#5AA6FF]" />
-      {label}
-    </span>
-  );
-}
+const inputCls =
+  "h-16 w-full rounded-2xl border-2 border-[#A9C8C2] bg-[#EAF5F2] px-4 text-xl font-medium text-[#0F2A2E] outline-none transition placeholder:text-[#9DB5B8] focus:border-[#FF9F43] focus:bg-white focus:ring-4 focus:ring-[#FF9F43]/25";
 
 export default function GuestLoginPage() {
   const router = useRouter();
@@ -31,137 +26,171 @@ export default function GuestLoginPage() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (!username.trim() || !password) {
+      setError("Введите имя пользователя и пароль");
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
       const res = await fetch("/api/guest/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username, password }),
+        body: JSON.stringify({ username: username.trim(), password }),
       });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error ?? "Login failed");
+      const text = await res.text();
+      let json: { error?: string } | null = null;
+      try {
+        json = text ? JSON.parse(text) : null;
+      } catch {
+        json = null;
+      }
+      if (!res.ok) throw new Error(json?.error ?? "Не удалось войти. Попробуйте ещё раз");
       router.push("/guest/dashboard");
       router.refresh();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Login failed");
+      setError(e instanceof Error ? e.message : "Не удалось войти. Попробуйте ещё раз");
     } finally {
       setLoading(false);
     }
   }
 
   return (
-    <div
-      className="relative flex min-h-screen flex-col justify-center overflow-hidden bg-[#05060F] px-6 text-white"
-      style={{
-        paddingTop: "calc(env(safe-area-inset-top) + 2.5rem)",
-        paddingBottom: "calc(env(safe-area-inset-bottom) + 2rem)",
-      }}
-    >
-      {/* Ambient backdrop — the quilled "Sri Lanka" artwork, heavily blurred and
-          dimmed, gives the screen local identity instead of a generic gradient.
-          Asset lives at /public/images/sri-lanka-hero.jpg */}
-      <div className="fixed inset-0 -z-10 overflow-hidden bg-[#070818]">
+    <div className="flex min-h-dvh flex-col bg-[#0B3A40]">
+      {/* Hero */}
+      <div
+        className="relative h-[360px] shrink-0 overflow-hidden text-white"
+        style={{ paddingTop: "env(safe-area-inset-top)" }}
+      >
         <div
-          className="absolute inset-0 scale-125 bg-cover bg-[position:50%_20%] opacity-[0.16] blur-[6px]"
+          className="absolute inset-0 bg-cover bg-[position:50%_25%]"
           style={{ backgroundImage: "url('/images/sri-lanka-hero.png')" }}
         />
-        <div className="absolute inset-0 bg-gradient-to-b from-[#1B2559]/95 via-[#161A3F]/92 to-[#05060F]" />
-        <div className="absolute -left-24 -top-32 h-96 w-96 rounded-full bg-[#3A4CC4] opacity-40 blur-[120px]" />
-        <div className="absolute -right-16 top-1/3 h-80 w-80 rounded-full bg-[#5B3FD9] opacity-25 blur-[130px]" />
-        <div className="absolute bottom-0 left-1/4 h-72 w-72 rounded-full bg-[#1E3AA8] opacity-45 blur-[110px]" />
+        <div className="absolute inset-0 bg-gradient-to-b from-[#0B3A40]/40 via-[#0B3A40]/35 to-[#0B3A40]" />
+        <div
+          aria-hidden
+          className="absolute -right-20 -top-20 h-64 w-64 rounded-full opacity-70 blur-2xl"
+          style={{
+            background:
+              "radial-gradient(circle at 40% 40%, #FFC371 0%, #FF9F43 35%, #FF5E5B66 70%, transparent 100%)",
+          }}
+        />
 
-        {/* A gentle coastline wave along the bottom edge, in keeping with the
-            island setting */}
-        <svg
-          className="absolute bottom-0 left-0 w-full text-[#0A84FF]/[0.07]"
-          viewBox="0 0 400 80"
-          preserveAspectRatio="none"
-          fill="currentColor"
-        >
-          <path d="M0 40 C 60 10, 100 10, 160 35 C 220 60, 260 60, 320 30 C 360 10, 380 10, 400 25 L 400 80 L 0 80 Z" />
-        </svg>
-      </div>
-
-      <div className="relative z-10 mx-auto w-full max-w-sm">
-        <div className="mb-7 flex flex-col items-center text-center">
-          <span className="mb-4 inline-flex items-center gap-1.5 rounded-full border border-white/[0.14] bg-white/[0.07] px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-white/70 backdrop-blur-md">
-            <Star size={10} className="text-[#5AA6FF]" />
-            Your Sri Lanka trip, in one place
-          </span>
-
-          <span className={cn("mb-4 flex h-16 w-16 items-center justify-center rounded-[20px] text-[#5AA6FF]", GLASS)}>
-            <Palmtree size={26} />
-          </span>
-
-          <h1 className="text-[30px] font-bold tracking-tight text-white [text-shadow:0_2px_14px_rgba(0,0,0,0.5)]">
-            Ayubowan!
-          </h1>
-          <p className="mt-1 text-[14px] font-medium text-white/70">Welcome back to your journey</p>
-          <p className="mt-0.5 text-[13px] italic text-white/35">Добро пожаловать в Шри-Ланку · ආයුබෝවන්</p>
-        </div>
-
-        <form onSubmit={handleSubmit} className={cn("space-y-4 rounded-[24px] p-5", GLASS)}>
-          {error && (
-            <p className="rounded-[12px] border border-[#FF453A]/25 bg-[#FF453A]/10 px-3.5 py-2.5 text-[13px] text-[#FF6961] backdrop-blur-md">
-              {error}
-            </p>
-          )}
-
-          <div className="space-y-1.5">
-            <label className="text-[13px] font-medium text-white/50">Username</label>
-            <input
-              type="text"
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              autoComplete="username"
-              placeholder="yourname"
-              className="w-full rounded-[14px] border border-white/[0.12] bg-white/[0.05] px-4 py-3 text-[16px] text-white placeholder:text-white/25 outline-none backdrop-blur-md transition focus:border-[#0A84FF]/50 focus:bg-white/[0.08] focus:ring-2 focus:ring-[#0A84FF]/25"
+        {/* Logo, top right */}
+        <div className="relative flex justify-end px-5 pt-5">
+          <div className="flex h-20 w-20 items-center justify-center rounded-3xl bg-white p-2 shadow-xl shadow-black/30 ring-4 ring-white/25">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/images/logo.png"
+              alt="Ceylon Experiences"
+              className="max-h-full max-w-full object-contain"
             />
           </div>
-
-          <div className="space-y-1.5">
-            <label className="text-[13px] font-medium text-white/50">Password</label>
-            <div className="relative">
-              <input
-                type={showPassword ? "text" : "password"}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                autoComplete="current-password"
-                className="w-full rounded-[14px] border border-white/[0.12] bg-white/[0.05] px-4 py-3 pr-11 text-[16px] text-white placeholder:text-white/25 outline-none backdrop-blur-md transition focus:border-[#0A84FF]/50 focus:bg-white/[0.08] focus:ring-2 focus:ring-[#0A84FF]/25"
-                placeholder="••••••••"
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword((s) => !s)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-white/35 active:text-white/60"
-              >
-                {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-              </button>
-            </div>
-          </div>
-
-          <button
-            type="submit"
-            disabled={loading}
-            className={cn(
-              "flex w-full items-center justify-center gap-2 rounded-[14px] py-3.5 text-[16px] font-semibold transition active:scale-[0.98] disabled:opacity-50",
-              GLASS_BLUE
-            )}
-          >
-            {loading && <Loader2 size={16} className="animate-spin" />}
-            Login
-          </button>
-        </form>
-
-        <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
-          <TrustChip icon={ShieldCheck} label="Verified local guides" />
-          <TrustChip icon={Headset} label="24/7 concierge" />
         </div>
 
-        <p className="relative z-10 mt-5 text-center text-[12px] text-white/35">
-          First time here? Ask your guide to show you the QR code instead.
-        </p>
+        {/* Brand + greeting, bottom left */}
+        <div className="absolute inset-x-0 bottom-12 px-6">
+          <p className="text-lg font-semibold text-[#FFD9A0]">Аюбован! · ආයුබෝවන්</p>
+          <h1
+            className={`${display.className} mt-1 text-[40px] font-extrabold leading-[1.05] tracking-tight [text-shadow:0_2px_16px_rgba(0,0,0,0.45)]`}
+          >
+            Ceylon
+            <br />
+            Experiences
+          </h1>
+        </div>
+      </div>
+
+      {/* Form card */}
+      <div
+        className="relative -mt-8 flex-1 rounded-t-[36px] bg-white px-6 pt-8 shadow-[0_-20px_50px_-20px_rgba(0,0,0,0.5)]"
+        style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 2rem)" }}
+      >
+        <div className="mx-auto w-full max-w-sm">
+          <h2 className="text-[28px] font-extrabold leading-tight text-[#0B3A40]">
+            Добро пожаловать!
+          </h2>
+          <p className="mt-1 text-lg leading-snug text-[#6B8286]">
+            Войдите, чтобы увидеть вашу поездку на Шри-Ланке
+          </p>
+
+          <form onSubmit={handleSubmit} className="mt-7 space-y-6" noValidate>
+            {error && (
+              <div
+                role="alert"
+                className="rounded-2xl bg-[#FFECEA] px-4 py-3 text-base font-semibold text-[#C63A37]"
+              >
+                {error}
+              </div>
+            )}
+
+            <div>
+              <label htmlFor="username" className="mb-2 block text-lg font-bold text-[#0B3A40]">
+                Имя пользователя
+              </label>
+              <input
+                id="username"
+                type="text"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                autoComplete="username"
+                autoCapitalize="none"
+                autoCorrect="off"
+                placeholder="ivan"
+                className={inputCls}
+              />
+            </div>
+
+            <div>
+              <label htmlFor="password" className="mb-2 block text-lg font-bold text-[#0B3A40]">
+                Пароль
+              </label>
+              <div className="relative">
+                <input
+                  id="password"
+                  type={showPassword ? "text" : "password"}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  autoComplete="current-password"
+                  placeholder="••••••••"
+                  className={`${inputCls} pr-28`}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  className="absolute right-2 top-1/2 h-12 -translate-y-1/2 rounded-xl px-3 text-base font-bold text-[#14656B] active:bg-[#D3E6E2]"
+                >
+                  {showPassword ? "Скрыть" : "Показать"}
+                </button>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="flex h-[68px] w-full items-center justify-center gap-3 rounded-full text-2xl font-extrabold text-white shadow-lg shadow-[#FF5E5B]/40 transition active:scale-[0.98] disabled:opacity-60"
+              style={{ background: "linear-gradient(90deg, #FF9F43 0%, #FF5E5B 100%)" }}
+            >
+              {loading && (
+                <span className="h-6 w-6 animate-spin rounded-full border-[3px] border-white/40 border-t-white" />
+              )}
+              Войти
+            </button>
+          </form>
+
+          <div className="mt-7 rounded-2xl bg-[#EAF5F2] px-5 py-4 text-center">
+            <p className="text-base font-semibold leading-snug text-[#0B3A40]">
+              Впервые здесь?
+            </p>
+            <p className="mt-0.5 text-base leading-snug text-[#6B8286]">
+              Попросите гида показать QR-код для регистрации.
+            </p>
+          </div>
+
+          <p className="mt-6 text-center text-sm font-medium text-[#8AA0A3]">
+            Проверенные местные гиды · Поддержка 24/7
+          </p>
+        </div>
       </div>
     </div>
   );

@@ -10,7 +10,7 @@ import { signGuestSession, normalizePhone, GUEST_COOKIE_NAME, GUEST_COOKIE_MAX_A
  * No identity check against existing data — this is a data-capture step,
  * not authentication. The QR flow creates the guest's login credentials.
  */
-export async function POST(req: NextRequest) {
+async function handle(req: NextRequest) {
   const body = await req.json().catch(() => null);
   const bookingId = typeof body?.bookingId === "string" ? body.bookingId : "";
   const username = typeof body?.username === "string" ? body.username.trim() : "";
@@ -21,23 +21,27 @@ export async function POST(req: NextRequest) {
   const email = typeof body?.email === "string" ? body.email.trim() : "";
 
   if (!bookingId) {
-    return NextResponse.json({ error: "Missing booking reference" }, { status: 400 });
+    return NextResponse.json({ error: "Не найден номер брони" }, { status: 400 });
   }
 
   if (!/^[a-zA-Z0-9_.-]{3,40}$/.test(username)) {
-    return NextResponse.json({ error: "Username must be 3-40 characters and use only letters, numbers, dots, underscores, or hyphens" }, { status: 400 });
+    return NextResponse.json(
+      { error: "Имя пользователя: от 3 до 40 символов, только латинские буквы, цифры, точка, подчёркивание или дефис" },
+      { status: 400 }
+    );
   }
 
   if (normalizePhone(whatsapp).length < 7) {
-    return NextResponse.json({ error: "Enter a valid WhatsApp number" }, { status: 400 });
+    return NextResponse.json({ error: "Введите корректный номер WhatsApp" }, { status: 400 });
   }
 
-  if (password.length < 8) {
-    return NextResponse.json({ error: "Password must be at least 8 characters" }, { status: 400 });
+  // No password restrictions: any non-empty password is accepted.
+  if (!password) {
+    return NextResponse.json({ error: "Придумайте пароль" }, { status: 400 });
   }
 
   if (email && !/^\S+@\S+\.\S+$/.test(email)) {
-    return NextResponse.json({ error: "Enter a valid email address" }, { status: 400 });
+    return NextResponse.json({ error: "Введите корректный адрес электронной почты" }, { status: 400 });
   }
 
   const booking = await prisma.booking.findUnique({
@@ -46,9 +50,10 @@ export async function POST(req: NextRequest) {
   });
 
   if (!booking || !booking.guest) {
-    return NextResponse.json({ error: "Booking not found" }, { status: 404 });
+    return NextResponse.json({ error: "Бронь не найдена" }, { status: 404 });
   }
 
+  const token = signGuestSession(booking.guest.id);
   const passwordHash = await hash(password, 12);
 
   try {
@@ -66,12 +71,14 @@ export async function POST(req: NextRequest) {
     });
   } catch (e: any) {
     if (e?.code === "P2002") {
-      return NextResponse.json({ error: "That username or WhatsApp number is already linked to another account" }, { status: 409 });
+      return NextResponse.json(
+        { error: "Это имя пользователя или номер WhatsApp уже привязан к другому аккаунту" },
+        { status: 409 }
+      );
     }
     throw e;
   }
 
-  const token = signGuestSession(booking.guest.id);
   const res = NextResponse.json({
     guestId: booking.guest.id,
     fullName: booking.guest.fullName,
@@ -85,4 +92,17 @@ export async function POST(req: NextRequest) {
     maxAge: GUEST_COOKIE_MAX_AGE,
   });
   return res;
+}
+
+export async function POST(req: NextRequest) {
+  try {
+    return await handle(req);
+  } catch (e) {
+    // Always answer with JSON so the form never gets an empty body.
+    console.error("[guest/verify] failed:", e);
+    return NextResponse.json(
+      { error: "Ошибка сервера. Попробуйте ещё раз или напишите нам." },
+      { status: 500 }
+    );
+  }
 }
