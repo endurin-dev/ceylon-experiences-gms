@@ -1,44 +1,31 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import {
-  Loader2,
-  RefreshCw,
-  MapPin,
-  Users,
-  Plane,
-  UtensilsCrossed,
+  ArrowLeft,
+  CalendarDays,
+  ChevronRight,
   Clock,
-  Phone,
-  ChevronDown,
-  CalendarClock,
-  QrCode,
-  X,
   Compass,
+  FileSpreadsheet,
+  Loader2,
+  MapPin,
+  Phone,
+  Plane,
+  QrCode,
+  RefreshCw,
+  Search,
+  Users,
+  UtensilsCrossed,
+  X,
 } from "lucide-react";
-import { cn } from "@/lib/utils";
 
-/* ────────────────────────────────────────────────────────────────
-   Design tokens — brass/travel-document palette on near-black.
-   Kept as literals (not Tailwind theme colors) so this screen reads
-   the same regardless of the app's light-mode brand config.
-   ──────────────────────────────────────────────────────────────── */
-const BG = "#0A0B0D";
-const SURFACE = "#15171B";
-const SURFACE_RAISED = "#1B1E23";
-const BORDER = "#212429";
-const BORDER_SOFT = "#1A1D22";
-const TEXT = "#F3F1EC";
-const TEXT_SECONDARY = "#96999E";
-const TEXT_TERTIARY = "#5B5E64";
-const ACCENT = "#E3A853"; // brass / boarding-pass gold
-
-const STATUS_STYLES: Record<string, { bg: string; text: string }> = {
-  PENDING: { bg: "bg-[#E3A853]/15", text: "text-[#E3A853]" },
-  CONFIRMED: { bg: "bg-[#34C77B]/15", text: "text-[#34C77B]" },
-  CANCELLED: { bg: "bg-[#FF6961]/15", text: "text-[#FF6961]" },
-  COMPLETED: { bg: "bg-[#8A8D93]/15", text: "text-[#8A8D93]" },
+const STATUS_STYLES: Record<string, string> = {
+  PENDING: "bg-amber-50 text-amber-700",
+  CONFIRMED: "bg-green-50 text-green-700",
+  CANCELLED: "bg-red-50 text-red-700",
+  COMPLETED: "bg-gray-100 text-gray-600",
 };
 
 interface GuideBooking {
@@ -55,6 +42,14 @@ interface GuideBooking {
   mealPlan: string | null;
   guest: { id: string; fullName: string; phoneNumber: string | null; email: string | null } | null;
   hotel: { id: string; name: string; city: string | null; phoneNumber: string | null } | null;
+  import: { id: string; fileName: string; createdAt: string } | null;
+}
+
+interface BookingFileGroup {
+  id: string;
+  fileName: string;
+  uploadedAt: string | null;
+  bookings: GuideBooking[];
 }
 
 interface GuideExcursionReservation {
@@ -75,56 +70,26 @@ interface GuideServiceReservation {
   guest: { fullName: string; phoneNumber: string | null; email: string | null };
 }
 
-function formatDate(value: string | null) {
-  if (!value) return "—";
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return "—";
-  return d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+function formatDate(value: string | null, withYear = false) {
+  if (!value) return "Not set";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "Not set";
+  return date.toLocaleDateString(undefined, {
+    month: "short",
+    day: "numeric",
+    ...(withYear ? { year: "numeric" } : {}),
+  });
 }
 
-function isToday(value: string | null) {
-  if (!value) return false;
-  const d = new Date(value);
-  const now = new Date();
-  return d.toDateString() === now.toDateString();
+function dateKey(value: string | null) {
+  return value ? value.slice(0, 10) : "";
 }
 
 function getGreeting() {
-  const h = new Date().getHours();
-  if (h < 5) return "Still out there";
-  if (h < 12) return "Good morning";
-  if (h < 17) return "Good afternoon";
-  if (h < 21) return "Good evening";
+  const hour = new Date().getHours();
+  if (hour < 12) return "Good morning";
+  if (hour < 17) return "Good afternoon";
   return "Good evening";
-}
-
-/* ── Ticket perforation divider — bites two notches out of the
-      card edges and joins them with a dashed tear-line. ── */
-function TicketDivider() {
-  return (
-    <div className="relative my-0 h-0 border-t border-dashed" style={{ borderColor: BORDER }}>
-      <span
-        className="absolute -left-2 top-1/2 h-4 w-4 -translate-y-1/2 rounded-full"
-        style={{ backgroundColor: BG }}
-      />
-      <span
-        className="absolute -right-2 top-1/2 h-4 w-4 -translate-y-1/2 rounded-full"
-        style={{ backgroundColor: BG }}
-      />
-    </div>
-  );
-}
-
-function Barcode() {
-  return (
-    <div
-      aria-hidden
-      className="h-6 w-full opacity-40"
-      style={{
-        backgroundImage: `repeating-linear-gradient(90deg, ${TEXT_TERTIARY} 0px, ${TEXT_TERTIARY} 1px, transparent 1px, transparent 3px, ${TEXT_TERTIARY} 3px, ${TEXT_TERTIARY} 5px, transparent 5px, transparent 6px)`,
-      }}
-    />
-  );
 }
 
 function GuestQrModal({ booking, onClose }: { booking: GuideBooking; onClose: () => void }) {
@@ -135,87 +100,30 @@ function GuestQrModal({ booking, onClose }: { booking: GuideBooking; onClose: ()
   }, [booking.id]);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center">
-      <div
-        className="w-full max-w-sm rounded-t-[28px] p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-2xl sm:rounded-[28px]"
-        style={{ backgroundColor: SURFACE_RAISED, border: `1px solid ${BORDER}` }}
-      >
-        <div className="mx-auto mb-5 h-1.5 w-10 rounded-full bg-white/15 sm:hidden" />
-
-        <div className="mb-4 flex items-center justify-between">
-          <p className="text-[15px] font-semibold" style={{ color: TEXT }}>
-            Scan to view trip
-          </p>
-          <button
-            onClick={onClose}
-            className="flex h-8 w-8 items-center justify-center rounded-full active:opacity-60"
-            style={{ backgroundColor: SURFACE, color: TEXT_SECONDARY }}
-          >
-            <X size={16} />
+    <div className="fixed inset-0 z-50 flex items-center justify-end bg-black/40 p-4 backdrop-blur-sm sm:p-6">
+      <div className="w-full max-w-sm rounded-[28px] border border-white/70 bg-white/80 p-6 shadow-2xl backdrop-blur-2xl">
+        <div className="mb-5 flex items-center justify-between">
+          <div>
+            <h2 className="text-lg font-semibold text-[#172033]">Guest itinerary</h2>
+            <p className="mt-1 text-sm text-[#758198]">
+              {booking.guest?.fullName ?? booking.clientsNameRaw ?? "Guest"} can scan this code.
+            </p>
+          </div>
+          <button onClick={onClose} aria-label="Close QR code" className="rounded-full bg-[#EEF2FA] p-2 text-[#34405A]">
+            <X size={18} />
           </button>
         </div>
-
-        <p className="mb-5 text-[13px] leading-relaxed" style={{ color: TEXT_SECONDARY }}>
-          {booking.guest?.fullName ?? booking.clientsNameRaw ?? "Guest"} scans this with their phone
-          camera to see their itinerary.
-        </p>
-
         {url ? (
-          <div
-            className="mx-auto flex w-fit items-center justify-center rounded-2xl p-4"
-            style={{ backgroundColor: "#F3F1EC", border: `2px solid ${ACCENT}33` }}
-          >
-            <QRCodeSVG value={url} size={200} />
+          <div className="mx-auto flex w-fit rounded-2xl border border-[#DCE4F2] bg-white p-4">
+            <QRCodeSVG value={url} size={210} />
           </div>
         ) : (
-          <div className="flex h-[232px] items-center justify-center">
-            <Loader2 size={20} className="animate-spin" style={{ color: TEXT_TERTIARY }} />
+          <div className="flex h-[242px] items-center justify-center">
+            <Loader2 size={22} className="animate-spin text-[#758198]" />
           </div>
         )}
-
-        <div className="mt-5">
-          <Barcode />
-          <p
-            className="mt-2 text-center font-mono text-[11px] tracking-[0.2em]"
-            style={{ color: TEXT_TERTIARY }}
-          >
-            {booking.bookingReference}
-          </p>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function IconChip({ children }: { children: React.ReactNode }) {
-  return (
-    <div
-      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full"
-      style={{ backgroundColor: SURFACE_RAISED, color: TEXT_TERTIARY }}
-    >
-      {children}
-    </div>
-  );
-}
-
-function ManifestField({
-  icon,
-  label,
-  value,
-}: {
-  icon: React.ReactNode;
-  label: string;
-  value: string;
-}) {
-  return (
-    <div className="flex items-start gap-2.5">
-      <IconChip>{icon}</IconChip>
-      <div className="min-w-0">
-        <p className="text-[10px] font-medium uppercase tracking-[0.08em]" style={{ color: TEXT_TERTIARY }}>
-          {label}
-        </p>
-        <p className="truncate font-mono text-[13px] tracking-wide" style={{ color: TEXT }}>
-          {value}
+        <p className="mt-4 text-center font-mono text-xs tracking-widest text-[#758198]">
+          {booking.bookingReference}
         </p>
       </div>
     </div>
@@ -224,172 +132,162 @@ function ManifestField({
 
 function BookingCard({ booking, onShowQr }: { booking: GuideBooking; onShowQr: () => void }) {
   const [expanded, setExpanded] = useState(false);
-  const statusStyle = STATUS_STYLES[booking.status] ?? STATUS_STYLES.PENDING;
-  const hasManifest =
-    booking.pickupTime || booking.mealPlan || booking.arrivalFlight || booking.departureFlight;
+  const guestName = booking.guest?.fullName ?? booking.clientsNameRaw ?? "Guest";
+  const statusClass = STATUS_STYLES[booking.status] ?? STATUS_STYLES.PENDING;
 
   return (
-    <div
-      className="rounded-[22px] transition-transform active:scale-[0.985]"
-      style={{ backgroundColor: SURFACE, border: `1px solid ${BORDER}` }}
-    >
-      <div className="flex items-start gap-2 p-4">
-        <button
-          onClick={() => setExpanded((e) => !e)}
-          className="flex min-w-0 flex-1 items-start text-left"
-        >
-          <div className="min-w-0 flex-1">
-            <span
-              className={cn(
-                "inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.08em]",
-                statusStyle.bg,
-                statusStyle.text
-              )}
-            >
-              {booking.status}
+    <article className="overflow-hidden rounded-2xl border border-white/80 bg-white/65 shadow-[0_12px_32px_rgba(47,64,108,0.08)] backdrop-blur-xl">
+      <div className="flex items-start gap-3 p-4">
+        <button onClick={() => setExpanded((value) => !value)} className="min-w-0 flex-1 text-left">
+          <div className="mb-2 flex flex-wrap items-center gap-2">
+            <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${statusClass}`}>
+              {booking.status.toLowerCase().replace(/^\w/, (letter) => letter.toUpperCase())}
             </span>
-            <p className="mt-1.5 truncate text-[17px] font-semibold" style={{ color: TEXT }}>
-              {booking.guest?.fullName ?? booking.clientsNameRaw ?? "Guest"}
-            </p>
-            <p className="mt-0.5 flex items-center gap-1 text-[13px]" style={{ color: TEXT_SECONDARY }}>
-              <MapPin size={12} className="shrink-0" />
-              <span className="truncate">{booking.hotel?.name ?? "No hotel assigned"}</span>
-            </p>
+            <span className="text-xs text-[#758198]">{booking.bookingReference}</span>
           </div>
+          <h3 className="truncate text-base font-semibold text-[#172033]">{guestName}</h3>
+          <p className="mt-1 flex items-center gap-1.5 truncate text-sm text-[#536078]">
+            <MapPin size={14} className="shrink-0 text-[#758198]" />
+            {booking.hotel?.name ?? booking.hotel?.city ?? "Hotel not set"}
+          </p>
         </button>
-
         <div className="flex shrink-0 items-center gap-1">
           <button
             onClick={onShowQr}
-            className="flex h-8 w-8 items-center justify-center rounded-full active:opacity-60"
-            style={{ backgroundColor: `${ACCENT}1F`, color: ACCENT }}
-            title="Show QR for guest"
+            aria-label={`Show itinerary QR for ${guestName}`}
+            className="rounded-full bg-[#EAF0FF] p-2.5 text-[#4169E1]"
           >
-            <QrCode size={16} />
+            <QrCode size={18} />
           </button>
           <button
-            onClick={() => setExpanded((e) => !e)}
-            className="flex h-8 w-8 items-center justify-center rounded-full active:opacity-60"
-            style={{ color: TEXT_TERTIARY }}
+            onClick={() => setExpanded((value) => !value)}
+            aria-label={expanded ? "Collapse booking details" : "Expand booking details"}
+            className="rounded-full p-2.5 text-[#758198]"
           >
-            <ChevronDown
-              size={16}
-              className={cn("transition-transform duration-200", expanded && "rotate-180")}
-            />
+            <ChevronRight size={18} className={`transition-transform ${expanded ? "rotate-90" : ""}`} />
           </button>
         </div>
       </div>
 
-      <div
-        className="flex items-center gap-4 px-4 pb-4 text-[12px]"
-        style={{ color: TEXT_SECONDARY }}
-      >
-        <span className="flex items-center gap-1">
-          <CalendarClock size={12} /> {formatDate(booking.checkInDate)} → {formatDate(booking.checkOutDate)}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-[#EEF2FA] px-4 py-3 text-sm text-[#536078]">
+        <span className="flex items-center gap-1.5">
+          <CalendarDays size={15} className="text-[#758198]" />
+          {formatDate(booking.checkInDate)} – {formatDate(booking.checkOutDate)}
         </span>
         {booking.numberOfGuests != null && (
-          <span className="flex items-center gap-1">
-            <Users size={12} /> {booking.numberOfGuests}
+          <span className="flex items-center gap-1.5">
+            <Users size={15} className="text-[#758198]" />
+            {booking.numberOfGuests} guests
           </span>
         )}
       </div>
 
       {expanded && (
-        <>
-          <div className="px-4">
-            <TicketDivider />
+        <div className="space-y-4 border-t border-white/70 bg-white/35 p-4 backdrop-blur-xl">
+          <div className="grid grid-cols-2 gap-3 text-sm">
+            <Detail label="Arrival" value={formatDate(booking.checkInDate, true)} />
+            <Detail label="Departure" value={formatDate(booking.checkOutDate, true)} />
+            {booking.pickupTime && <Detail label="Pickup time" value={booking.pickupTime} icon={<Clock size={14} />} />}
+            {booking.mealPlan && <Detail label="Meal plan" value={booking.mealPlan} icon={<UtensilsCrossed size={14} />} />}
+            {booking.arrivalFlight && <Detail label="Arrival flight" value={booking.arrivalFlight} icon={<Plane size={14} />} />}
+            {booking.departureFlight && <Detail label="Departure flight" value={booking.departureFlight} icon={<Plane size={14} />} />}
           </div>
-
-          <div className="space-y-4 p-4">
-            {hasManifest && (
-              <div className="grid grid-cols-2 gap-x-3 gap-y-4">
-                {booking.pickupTime && (
-                  <ManifestField icon={<Clock size={13} />} label="Pickup" value={booking.pickupTime} />
-                )}
-                {booking.mealPlan && (
-                  <ManifestField
-                    icon={<UtensilsCrossed size={13} />}
-                    label="Meal plan"
-                    value={booking.mealPlan}
-                  />
-                )}
-                {booking.arrivalFlight && (
-                  <ManifestField icon={<Plane size={13} />} label="Arrival" value={booking.arrivalFlight} />
-                )}
-                {booking.departureFlight && (
-                  <ManifestField
-                    icon={<Plane size={13} className="rotate-90" />}
-                    label="Departure"
-                    value={booking.departureFlight}
-                  />
-                )}
-              </div>
+          <div className="flex gap-2">
+            {booking.guest?.phoneNumber && (
+              <a href={`tel:${booking.guest.phoneNumber}`} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#4169E1] px-3 py-3 text-sm font-semibold text-white">
+                <Phone size={16} /> Call guest
+              </a>
             )}
-
-            <div className="flex gap-2">
-              {booking.guest?.phoneNumber && (
-                <a
-                  href={`tel:${booking.guest.phoneNumber}`}
-                  className="flex flex-1 items-center justify-center gap-1.5 rounded-2xl py-2.5 text-[13px] font-semibold active:opacity-70"
-                  style={{ backgroundColor: ACCENT, color: "#231A0B" }}
-                >
-                  <Phone size={13} /> Call guest
-                </a>
-              )}
-              {booking.hotel?.phoneNumber && (
-                <a
-                  href={`tel:${booking.hotel.phoneNumber}`}
-                  className="flex flex-1 items-center justify-center gap-1.5 rounded-2xl py-2.5 text-[13px] font-semibold active:opacity-70"
-                  style={{ backgroundColor: SURFACE_RAISED, color: TEXT }}
-                >
-                  <Phone size={13} /> Call hotel
-                </a>
-              )}
-            </div>
-
-            <div>
-              <Barcode />
-              <p
-                className="mt-2 text-center font-mono text-[10px] tracking-[0.2em]"
-                style={{ color: TEXT_TERTIARY }}
-              >
-                {booking.bookingReference}
-              </p>
-            </div>
+            {booking.hotel?.phoneNumber && (
+              <a href={`tel:${booking.hotel.phoneNumber}`} className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-[#DCE4F2] bg-white px-3 py-3 text-sm font-semibold text-[#172033]">
+                <Phone size={16} /> Call hotel
+              </a>
+            )}
           </div>
-        </>
+        </div>
       )}
+    </article>
+  );
+}
+
+function Detail({ label, value, icon }: { label: string; value: string; icon?: React.ReactNode }) {
+  return (
+    <div className="min-w-0">
+      <p className="flex items-center gap-1.5 text-xs text-[#758198]">{icon}{label}</p>
+      <p className="mt-1 break-words font-medium text-[#172033]">{value}</p>
     </div>
+  );
+}
+
+function ReservationCard({
+  title,
+  subtitle,
+  status,
+  guestName,
+  contact,
+  notes,
+}: {
+  title: string;
+  subtitle: string;
+  status: string;
+  guestName: string;
+  contact: string;
+  notes: string | null;
+}) {
+  return (
+    <article className="rounded-2xl border border-white/80 bg-white/65 p-4 shadow-[0_12px_32px_rgba(47,64,108,0.08)] backdrop-blur-xl">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h3 className="font-semibold text-[#172033]">{title}</h3>
+          <p className="mt-1 text-sm text-[#536078]">{subtitle}</p>
+        </div>
+        <span className="shrink-0 rounded-full bg-[#EAF0FF] px-2.5 py-1 text-xs font-medium text-[#4169E1]">
+          {status}
+        </span>
+      </div>
+      <p className="mt-3 text-sm text-[#172033]">{guestName}</p>
+      <p className="mt-1 text-sm text-[#758198]">{contact}</p>
+      {notes && <p className="mt-3 rounded-xl bg-white/45 p-3 text-sm text-[#536078]">{notes}</p>}
+    </article>
   );
 }
 
 export default function GuideDashboardPage() {
   const [bookings, setBookings] = useState<GuideBooking[] | null>(null);
+  const [excursionReservations, setExcursionReservations] = useState<GuideExcursionReservation[]>([]);
+  const [serviceReservations, setServiceReservations] = useState<GuideServiceReservation[]>([]);
+  const [selectedFileId, setSelectedFileId] = useState<string | null>(null);
+  const [guestSearch, setGuestSearch] = useState("");
+  const [arrivalDate, setArrivalDate] = useState("");
+  const [departureDate, setDepartureDate] = useState("");
+  const [qrBooking, setQrBooking] = useState<GuideBooking | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [qrBooking, setQrBooking] = useState<GuideBooking | null>(null);
-  const [tab, setTab] = useState<"today" | "upcoming">("today");
-  const [contactTab, setContactTab] = useState<"completed" | "missing-whatsapp" | "missing-email">("completed");
-  const [tabInitialized, setTabInitialized] = useState(false);
-  const [excursionReservations, setExcursionReservations] = useState<GuideExcursionReservation[]>([]);
-  const [serviceReservations, setServiceReservations] = useState<GuideServiceReservation[]>([]);
 
   const load = useCallback(async (isRefresh = false) => {
     if (isRefresh) setRefreshing(true);
     else setLoading(true);
     setError(null);
     try {
-      const [bookingRes, excursionRes, serviceRes] = await Promise.all([fetch("/api/guide/bookings"), fetch("/api/guide/excursion-reservations"), fetch("/api/guide/service-reservations")]);
-      if (!bookingRes.ok || !excursionRes.ok || !serviceRes.ok) throw new Error("Couldn't load your assignments. Pull to try again.");
-      const bookingJson = await bookingRes.json();
-      const excursionJson = await excursionRes.json();
-      const serviceJson = await serviceRes.json();
+      const [bookingRes, excursionRes, serviceRes] = await Promise.all([
+        fetch("/api/guide/bookings", { cache: "no-store" }),
+        fetch("/api/guide/excursion-reservations", { cache: "no-store" }),
+        fetch("/api/guide/service-reservations", { cache: "no-store" }),
+      ]);
+      if (!bookingRes.ok || !excursionRes.ok || !serviceRes.ok) {
+        throw new Error("Couldn't load your assignments. Tap refresh to try again.");
+      }
+      const [bookingJson, excursionJson, serviceJson] = await Promise.all([
+        bookingRes.json(),
+        excursionRes.json(),
+        serviceRes.json(),
+      ]);
       setBookings(bookingJson.bookings);
       setExcursionReservations(excursionJson.reservations);
       setServiceReservations(serviceJson.reservations);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Couldn't load your assignments. Pull to try again.");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Couldn't load your assignments.");
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -400,190 +298,250 @@ export default function GuideDashboardPage() {
     load();
   }, [load]);
 
-  const today = bookings?.filter((b) => isToday(b.checkInDate) || isToday(b.checkOutDate)) ?? [];
-  const upcoming = bookings?.filter((b) => !isToday(b.checkInDate) && !isToday(b.checkOutDate)) ?? [];
-
-  useEffect(() => {
-    if (!tabInitialized && bookings) {
-      setTab(today.length > 0 ? "today" : "upcoming");
-      setTabInitialized(true);
+  const fileGroups = useMemo(() => {
+    const groups = new Map<string, BookingFileGroup>();
+    for (const booking of bookings ?? []) {
+      const id = booking.import?.id ?? "no-import-file";
+      const group = groups.get(id);
+      if (group) {
+        group.bookings.push(booking);
+      } else {
+        groups.set(id, {
+          id,
+          fileName: booking.import?.fileName ?? "Bookings without an import file",
+          uploadedAt: booking.import?.createdAt ?? null,
+          bookings: [booking],
+        });
+      }
     }
-  }, [bookings, today.length, tabInitialized]);
+    return Array.from(groups.values()).sort((a, b) => {
+      if (!a.uploadedAt) return 1;
+      if (!b.uploadedAt) return -1;
+      return new Date(b.uploadedAt).getTime() - new Date(a.uploadedAt).getTime();
+    });
+  }, [bookings]);
 
-  const visible = tab === "today" ? today : upcoming;
-  const guests = Array.from(
-    new Map(
-      (bookings ?? [])
-        .filter((booking) => booking.guest)
-        .map((booking) => [booking.guest!.id, booking.guest!])
-    ).values()
-  );
-  const completedGuests = guests.filter((guest) => Boolean(guest.phoneNumber && guest.email));
-  const whatsappMissing = guests.filter((guest) => !guest.phoneNumber);
-  const emailMissing = guests.filter((guest) => !guest.email);
-  const contactTabs = [
-    { key: "completed" as const, label: "Completed", count: completedGuests.length },
-    { key: "missing-whatsapp" as const, label: "WhatsApp missing", count: whatsappMissing.length },
-    { key: "missing-email" as const, label: "Email missing", count: emailMissing.length },
-  ];
-  const contactGuestIds = new Set(
-    (contactTab === "completed" ? completedGuests : contactTab === "missing-whatsapp" ? whatsappMissing : emailMissing).map((guest) => guest.id)
-  );
-  const contactVisible = (contactTab === "completed" ? bookings ?? [] : visible).filter((booking) => booking.guest && contactGuestIds.has(booking.guest.id));
-  const dateLabel = new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
+  const selectedFile = fileGroups.find((group) => group.id === selectedFileId) ?? null;
+  const visibleBookings = useMemo(() => {
+    const query = guestSearch.trim().toLocaleLowerCase();
+    return (selectedFile?.bookings ?? []).filter((booking) => {
+      const name = booking.guest?.fullName ?? booking.clientsNameRaw ?? "";
+      return (
+        (!query || name.toLocaleLowerCase().includes(query)) &&
+        (!arrivalDate || dateKey(booking.checkInDate) === arrivalDate) &&
+        (!departureDate || dateKey(booking.checkOutDate) === departureDate)
+      );
+    });
+  }, [arrivalDate, departureDate, guestSearch, selectedFile]);
+
+  function openFile(id: string) {
+    setSelectedFileId(id);
+    setGuestSearch("");
+    setArrivalDate("");
+    setDepartureDate("");
+  }
+
+  function clearSearch() {
+    setGuestSearch("");
+    setArrivalDate("");
+    setDepartureDate("");
+  }
 
   return (
-    <div
-      className="min-h-screen pb-[max(2rem,env(safe-area-inset-bottom))]"
-      style={{
-        backgroundColor: BG,
-        fontFamily:
-          "-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', system-ui, sans-serif",
-      }}
-    >
-      {/* Nav bar */}
-      <div
-        className="sticky top-0 z-10 px-4 pb-3 pt-[max(1rem,env(safe-area-inset-top))] backdrop-blur-xl"
-        style={{ backgroundColor: `${BG}CC`, borderBottom: `1px solid ${BORDER_SOFT}` }}
-      >
-        <div className="flex items-start justify-between">
-          <div>
-            <p className="flex items-center gap-1.5 text-[12px] font-medium" style={{ color: ACCENT }}>
-              <Compass size={12} /> {getGreeting()}
-            </p>
-            <h1 className="mt-0.5 text-[28px] font-bold tracking-tight" style={{ color: TEXT }}>
-              Assignments
+    <div className="relative isolate min-h-screen bg-gradient-to-br from-[#EFF4FF] via-[#F7F7FC] to-[#EDF8F5] pb-10 text-[#172033]">
+      <div aria-hidden className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
+        <div className="absolute -left-24 -top-32 h-96 w-96 rounded-full bg-blue-200/50 blur-3xl" />
+        <div className="absolute -right-20 top-1/3 h-80 w-80 rounded-full bg-violet-200/40 blur-3xl" />
+        <div className="absolute -bottom-32 left-1/3 h-96 w-96 rounded-full bg-cyan-100/60 blur-3xl" />
+      </div>
+      <header className="sticky top-0 z-20 border-b border-white/60 bg-white/55 px-4 pb-4 pt-[max(1rem,env(safe-area-inset-top))] shadow-[0_8px_32px_rgba(31,38,135,0.06)] backdrop-blur-2xl">
+        <div className="mx-auto flex max-w-2xl items-center justify-between gap-3">
+          <div className="min-w-0">
+            {selectedFile ? (
+              <button onClick={() => setSelectedFileId(null)} className="mb-2 flex items-center gap-1 text-sm font-medium text-[#4169E1]">
+                <ArrowLeft size={16} /> All booking files
+              </button>
+            ) : (
+              <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-[#4169E1]">
+                <Compass size={14} /> {getGreeting()}
+              </p>
+            )}
+            <h1 className="truncate text-[26px] font-bold tracking-tight">
+              {selectedFile ? "Bookings" : "Your assignments"}
             </h1>
-            <p className="text-[13px]" style={{ color: TEXT_TERTIARY }}>
-              {dateLabel}
+            <p className="truncate text-sm text-[#758198]">
+              {selectedFile
+                ? selectedFile.fileName
+                : `${bookings?.length ?? 0} bookings · ${fileGroups.length} files`}
             </p>
           </div>
           <button
             onClick={() => load(true)}
-            className="mt-1 flex h-9 w-9 items-center justify-center rounded-full active:opacity-60"
-            style={{ backgroundColor: SURFACE, color: TEXT_SECONDARY }}
+            disabled={refreshing}
+            aria-label="Refresh assignments"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/70 bg-white/60 text-[#4169E1] shadow-sm backdrop-blur-xl disabled:opacity-60"
           >
-            {refreshing ? <Loader2 size={16} className="animate-spin" /> : <RefreshCw size={16} />}
+            {refreshing ? <Loader2 size={19} className="animate-spin" /> : <RefreshCw size={18} />}
           </button>
         </div>
+      </header>
 
-        {/* Segmented control */}
-        {!loading && bookings && bookings.length > 0 && (
-          <div
-            className="mt-4 flex rounded-2xl p-1"
-            style={{ backgroundColor: SURFACE, border: `1px solid ${BORDER}` }}
-          >
-            {(["today", "upcoming"] as const).map((key) => {
-              const count = key === "today" ? today.length : upcoming.length;
-              const active = tab === key;
-              return (
-                <button
-                  key={key}
-                  onClick={() => setTab(key)}
-                  className="flex flex-1 items-center justify-center gap-1.5 rounded-xl py-2 text-[13px] font-semibold transition-colors"
-                  style={{
-                    backgroundColor: active ? SURFACE_RAISED : "transparent",
-                    color: active ? TEXT : TEXT_TERTIARY,
-                  }}
-                >
-                  {key === "today" ? "Today" : "Upcoming"}
-                  <span
-                    className="rounded-full px-1.5 py-0.5 text-[10px] font-bold"
-                    style={{
-                      backgroundColor: active ? `${ACCENT}26` : "transparent",
-                      color: active ? ACCENT : TEXT_TERTIARY,
-                    }}
-                  >
-                    {count}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        )}
-      </div>
-
-      <div className="space-y-3 px-4 pt-4">
-        {!loading && bookings && bookings.length > 0 && (
-          <div className="-mx-4 grid grid-cols-3 gap-1.5 px-4 pb-1" aria-label="Guest contact tabs">
-            {contactTabs.map((item) => {
-              const active = contactTab === item.key;
-              return <button key={item.key} onClick={() => setContactTab(item.key)} className="flex min-w-0 items-center justify-center gap-1 rounded-xl px-1.5 py-2 text-center text-[11px] font-semibold leading-tight sm:text-[12px]" style={{ backgroundColor: active ? `${ACCENT}26` : SURFACE, border: `1px solid ${active ? `${ACCENT}66` : BORDER}`, color: active ? ACCENT : TEXT_SECONDARY }}>{item.label}<span className="shrink-0 rounded-full px-1.5 py-0.5 text-[10px]" style={{ backgroundColor: active ? `${ACCENT}22` : SURFACE_RAISED, color: active ? ACCENT : TEXT_TERTIARY }}>{item.count}</span></button>;
-            })}
-          </div>
-        )}
-        {loading && (
-          <div className="flex justify-center py-20">
-            <Loader2 size={22} className="animate-spin" style={{ color: TEXT_TERTIARY }} />
-          </div>
-        )}
-
+      <main className="relative z-10 mx-auto max-w-2xl space-y-6 px-4 pt-5">
         {error && (
-          <div
-            className="rounded-2xl px-4 py-3 text-[13px]"
-            style={{ backgroundColor: "#FF69611A", border: "1px solid #FF696133", color: "#FF9891" }}
-          >
-            {error}
+          <div role="alert" className="flex items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+            <span>{error}</span>
+            <button onClick={() => load(true)} className="shrink-0 font-semibold">Try again</button>
           </div>
         )}
 
-        {!loading && bookings && bookings.length === 0 && (
-          <div className="flex flex-col items-center gap-3 py-20 text-center">
-            <div
-              className="flex h-14 w-14 items-center justify-center rounded-full"
-              style={{ backgroundColor: SURFACE }}
-            >
-              <MapPin size={22} style={{ color: TEXT_TERTIARY }} />
-            </div>
-            <p className="text-[15px] font-semibold" style={{ color: TEXT }}>
-              No assignments yet
-            </p>
-            <p className="max-w-[220px] text-[13px]" style={{ color: TEXT_TERTIARY }}>
-              Bookings assigned to you will show up here.
-            </p>
+        {loading ? (
+          <div className="flex flex-col items-center gap-3 py-20 text-sm text-[#758198]">
+            <Loader2 size={24} className="animate-spin text-[#4169E1]" />
+            Loading your assignments…
           </div>
-        )}
+        ) : selectedFile ? (
+          <>
+            <section className="space-y-3 rounded-2xl border border-white/80 bg-white/65 p-4 shadow-[0_12px_32px_rgba(47,64,108,0.08)] backdrop-blur-xl" aria-label="Search bookings">
+              <label className="flex items-center gap-3 rounded-xl border border-white/80 bg-white/60 px-3.5 py-3 shadow-inner backdrop-blur-xl">
+                <Search size={18} className="shrink-0 text-[#758198]" />
+                <input
+                  type="search"
+                  value={guestSearch}
+                  onChange={(event) => setGuestSearch(event.target.value)}
+                  placeholder="Search guest name"
+                  className="min-w-0 flex-1 bg-transparent text-base text-[#172033] outline-none placeholder:text-[#758198]"
+                />
+              </label>
+              <div className="grid grid-cols-2 gap-3">
+                <label className="min-w-0">
+                  <span className="mb-1.5 block text-xs font-medium text-[#536078]">Arrival date</span>
+                  <input
+                    type="date"
+                    value={arrivalDate}
+                    onChange={(event) => setArrivalDate(event.target.value)}
+                    className="w-full min-w-0 rounded-xl border border-white/80 bg-white/60 px-3 py-3 text-sm text-[#172033] shadow-inner backdrop-blur-xl"
+                  />
+                </label>
+                <label className="min-w-0">
+                  <span className="mb-1.5 block text-xs font-medium text-[#536078]">Departure date</span>
+                  <input
+                    type="date"
+                    value={departureDate}
+                    onChange={(event) => setDepartureDate(event.target.value)}
+                    className="w-full min-w-0 rounded-xl border border-white/80 bg-white/60 px-3 py-3 text-sm text-[#172033] shadow-inner backdrop-blur-xl"
+                  />
+                </label>
+              </div>
+              <div className="flex items-center justify-between text-sm">
+                <span className="text-[#536078]">{visibleBookings.length} bookings</span>
+                {(guestSearch || arrivalDate || departureDate) && (
+                  <button onClick={clearSearch} className="font-medium text-[#4169E1]">Clear filters</button>
+                )}
+              </div>
+            </section>
 
-        {!loading &&
-          bookings &&
-          bookings.length > 0 &&
-          (contactVisible.length > 0 ? (
-            contactVisible.map((b) => (
-              <BookingCard key={b.id} booking={b} onShowQr={() => setQrBooking(b)} />
-            ))
-          ) : (
-            <div className="flex flex-col items-center gap-2 py-16 text-center">
-              <p className="text-[13px]" style={{ color: TEXT_TERTIARY }}>
-                Nothing {tab === "today" ? "for today" : "coming up"} in this contact group.
-              </p>
-            </div>
-          ))}
-      </div>
-
-      <section className="space-y-3 px-4 pt-2">
-        <div className="flex items-center justify-between">
-          <h2 className="text-[17px] font-semibold" style={{ color: TEXT }}>Reserved excursions</h2>
-          <span className="rounded-full px-2 py-1 text-[11px] font-semibold" style={{ backgroundColor: `${ACCENT}22`, color: ACCENT }}>{excursionReservations.length}</span>
-        </div>
-        {excursionReservations.length === 0 ? (
-          <p className="rounded-2xl px-4 py-4 text-[13px]" style={{ backgroundColor: SURFACE, color: TEXT_TERTIARY }}>No excursion reservations assigned to you.</p>
+            {visibleBookings.length ? (
+              <section className="space-y-3" aria-label="Bookings in selected file">
+                {visibleBookings.map((booking) => (
+                  <BookingCard key={booking.id} booking={booking} onShowQr={() => setQrBooking(booking)} />
+                ))}
+              </section>
+            ) : (
+              <div className="rounded-2xl border border-white/80 bg-white/65 px-5 py-12 text-center shadow-[0_12px_32px_rgba(47,64,108,0.08)] backdrop-blur-xl">
+                <Search size={26} className="mx-auto text-[#758198]" />
+                <h2 className="mt-3 font-semibold">{selectedFile.bookings.length ? "No matching bookings" : "No bookings in this file"}</h2>
+                <p className="mt-1 text-sm text-[#758198]">
+                  {selectedFile.bookings.length ? "Try another name or date, or clear your filters." : "There are no bookings assigned to you in this file."}
+                </p>
+              </div>
+            )}
+          </>
         ) : (
-          excursionReservations.map((reservation) => (
-            <div key={reservation.id} className="rounded-2xl p-4" style={{ backgroundColor: SURFACE, border: `1px solid ${BORDER}` }}>
-              <div className="flex items-start justify-between gap-3"><div><p className="text-[15px] font-semibold" style={{ color: TEXT }}>{reservation.excursion.title}</p><p className="mt-1 text-[12px]" style={{ color: TEXT_SECONDARY }}>{reservation.excursion.location ?? "No location"} · {formatDate(reservation.reservedDate)}</p></div><span className="rounded-full px-2 py-1 text-[10px] font-semibold" style={{ backgroundColor: `${ACCENT}22`, color: ACCENT }}>{reservation.status}</span></div>
-              <p className="mt-3 text-[13px]" style={{ color: TEXT_SECONDARY }}>{reservation.guest.fullName}</p>
-              <p className="mt-1 text-[12px]" style={{ color: TEXT_TERTIARY }}>{reservation.guest.phoneNumber ?? reservation.guest.email ?? "No contact details"}</p>
-              {reservation.notes && <p className="mt-3 rounded-xl px-3 py-2 text-[12px]" style={{ backgroundColor: SURFACE_RAISED, color: TEXT_SECONDARY }}>Note: {reservation.notes}</p>}
-            </div>
-          ))
+          <>
+            <section>
+              <div className="mb-3">
+                <h2 className="text-lg font-semibold">Booking files</h2>
+                <p className="mt-1 text-sm text-[#758198]">Choose a file to see its assigned bookings.</p>
+              </div>
+              {fileGroups.length ? (
+                <div className="overflow-hidden rounded-2xl border border-white/80 bg-white/60 shadow-[0_12px_32px_rgba(47,64,108,0.08)] backdrop-blur-xl">
+                  {fileGroups.map((group, index) => (
+                    <button
+                      key={group.id}
+                      onClick={() => openFile(group.id)}
+                      className={`flex w-full items-center gap-3 p-4 text-left transition-colors hover:bg-white/50 active:bg-white/70 ${index ? "border-t border-white/70" : ""}`}
+                    >
+                      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#EAF0FF] text-[#4169E1]">
+                        <FileSpreadsheet size={21} />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate font-semibold text-[#172033]">{group.fileName}</span>
+                        <span className="mt-1 block text-sm text-[#758198]">
+                          {group.uploadedAt ? `Added ${formatDate(group.uploadedAt, true)}` : "No import date"}
+                          {" · "}{group.bookings.length} {group.bookings.length === 1 ? "booking" : "bookings"}
+                        </span>
+                      </span>
+                      <ChevronRight size={19} className="shrink-0 text-[#AAB7D0]" />
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <div className="rounded-2xl border border-white/80 bg-white/65 px-5 py-12 text-center shadow-[0_12px_32px_rgba(47,64,108,0.08)] backdrop-blur-xl">
+                  <FileSpreadsheet size={28} className="mx-auto text-[#758198]" />
+                  <h3 className="mt-3 font-semibold">No bookings assigned yet</h3>
+                  <p className="mt-1 text-sm text-[#758198]">Bookings assigned to you will appear here.</p>
+                </div>
+              )}
+            </section>
+
+            <section className="space-y-3">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h2 className="text-lg font-semibold">Excursions</h2>
+                  <p className="text-sm text-[#758198]">Your reserved activities</p>
+                </div>
+                <span className="rounded-full border border-white/70 bg-white/60 px-3 py-1 text-sm font-semibold text-[#4169E1] shadow-sm backdrop-blur-xl">{excursionReservations.length}</span>
+              </div>
+              {excursionReservations.length ? excursionReservations.map((reservation) => (
+                <ReservationCard
+                  key={reservation.id}
+                  title={reservation.excursion.title}
+                  subtitle={`${reservation.excursion.location ?? "No location"} · ${formatDate(reservation.reservedDate, true)}`}
+                  status={reservation.status}
+                  guestName={reservation.guest.fullName}
+                  contact={reservation.guest.phoneNumber ?? reservation.guest.email ?? "No contact details"}
+                  notes={reservation.notes}
+                />
+              )) : (
+                <p className="rounded-2xl border border-white/80 bg-white/60 p-4 text-sm text-[#758198] backdrop-blur-xl">No excursions assigned.</p>
+              )}
+            </section>
+
+            <section className="space-y-3">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h2 className="text-lg font-semibold">Services</h2>
+                  <p className="text-sm text-[#758198]">Your reserved services</p>
+                </div>
+                <span className="rounded-full border border-white/70 bg-white/60 px-3 py-1 text-sm font-semibold text-[#4169E1] shadow-sm backdrop-blur-xl">{serviceReservations.length}</span>
+              </div>
+              {serviceReservations.length ? serviceReservations.map((reservation) => (
+                <ReservationCard
+                  key={reservation.id}
+                  title={reservation.service.title}
+                  subtitle={`${reservation.service.category} · ${formatDate(reservation.reservedDate, true)}`}
+                  status={reservation.status}
+                  guestName={reservation.guest.fullName}
+                  contact={reservation.guest.phoneNumber ?? reservation.guest.email ?? "No contact details"}
+                  notes={reservation.notes}
+                />
+              )) : (
+                <p className="rounded-2xl border border-white/80 bg-white/60 p-4 text-sm text-[#758198] backdrop-blur-xl">No services assigned.</p>
+              )}
+            </section>
+          </>
         )}
-      </section>
-
-      <section className="space-y-3 px-4 pt-2">
-        <div className="flex items-center justify-between"><h2 className="text-[17px] font-semibold" style={{ color: TEXT }}>Reserved services</h2><span className="rounded-full px-2 py-1 text-[11px] font-semibold" style={{ backgroundColor: `${ACCENT}22`, color: ACCENT }}>{serviceReservations.length}</span></div>
-        {serviceReservations.length === 0 ? <p className="rounded-2xl px-4 py-4 text-[13px]" style={{ backgroundColor: SURFACE, color: TEXT_TERTIARY }}>No service requests assigned to you.</p> : serviceReservations.map((reservation) => <div key={reservation.id} className="rounded-2xl p-4" style={{ backgroundColor: SURFACE, border: `1px solid ${BORDER}` }}><div className="flex items-start justify-between gap-3"><div><p className="text-[15px] font-semibold" style={{ color: TEXT }}>{reservation.service.title}</p><p className="mt-1 text-[12px]" style={{ color: TEXT_SECONDARY }}>{reservation.service.category} · {formatDate(reservation.reservedDate)}</p></div><span className="rounded-full px-2 py-1 text-[10px] font-semibold" style={{ backgroundColor: `${ACCENT}22`, color: ACCENT }}>{reservation.status}</span></div><p className="mt-3 text-[13px]" style={{ color: TEXT_SECONDARY }}>{reservation.guest.fullName}</p><p className="mt-1 text-[12px]" style={{ color: TEXT_TERTIARY }}>{reservation.guest.phoneNumber ?? reservation.guest.email ?? "No contact details"}</p>{reservation.notes && <p className="mt-3 rounded-xl px-3 py-2 text-[12px]" style={{ backgroundColor: SURFACE_RAISED, color: TEXT_SECONDARY }}>Note: {reservation.notes}</p>}</div>)}
-      </section>
-
+      </main>
       {qrBooking && <GuestQrModal booking={qrBooking} onClose={() => setQrBooking(null)} />}
     </div>
   );

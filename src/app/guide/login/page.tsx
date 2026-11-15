@@ -4,14 +4,14 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, Eye, EyeOff, Compass } from "lucide-react";
 
-const BG = "#0A0B0D";
-const SURFACE = "#15171B";
-const SURFACE_RAISED = "#1B1E23";
-const BORDER = "#212429";
-const TEXT = "#F3F1EC";
-const TEXT_SECONDARY = "#96999E";
-const TEXT_TERTIARY = "#5B5E64";
-const ACCENT = "#E3A853";
+const BG = "#F5F2E9";
+const SURFACE = "#FFFEFA";
+const SURFACE_RAISED = "#F4F0E6";
+const BORDER = "#E6E0D4";
+const TEXT = "#202820";
+const TEXT_SECONDARY = "#5D665C";
+const TEXT_TERTIARY = "#85877E";
+const ACCENT = "#315C43";
 
 export default function GuideLoginPage() {
   const router = useRouter();
@@ -65,11 +65,11 @@ export default function GuideLoginPage() {
           <div
             className="mb-4 flex h-16 w-16 items-center justify-center rounded-[22px] shadow-lg"
             style={{
-              background: `linear-gradient(160deg, ${ACCENT}, #B9812F)`,
+              background: `linear-gradient(160deg, ${ACCENT}, #63805F)`,
               boxShadow: `0 8px 24px -8px ${ACCENT}66`,
             }}
           >
-            <Compass size={28} color="#231A0B" strokeWidth={2.2} />
+            <Compass size={28} color="#F5F2E9" strokeWidth={2.2} />
           </div>
           <h1 className="text-[22px] font-bold tracking-tight" style={{ color: TEXT }}>
             Guide Portal
@@ -156,7 +156,7 @@ export default function GuideLoginPage() {
             type="submit"
             disabled={loading}
             className="flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 text-[16px] font-semibold transition-opacity active:opacity-80 disabled:opacity-60"
-            style={{ backgroundColor: ACCENT, color: "#231A0B" }}
+            style={{ backgroundColor: ACCENT, color: "#FFFEFA" }}
           >
             {loading && <Loader2 size={16} className="animate-spin" />}
             {loading ? "Signing in…" : "Sign in"}

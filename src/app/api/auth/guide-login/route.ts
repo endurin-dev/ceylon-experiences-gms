@@ -5,7 +5,7 @@ import { signGuideSession, GUIDE_COOKIE_NAME, GUIDE_COOKIE_MAX_AGE } from "@/lib
 
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => null);
-  const username = typeof body?.username === "string" ? body.username.trim() : "";
+  const username = typeof body?.username === "string" ? body.username.trim().toLowerCase() : "";
   const password = typeof body?.password === "string" ? body.password : "";
 
   if (!username || !password) {

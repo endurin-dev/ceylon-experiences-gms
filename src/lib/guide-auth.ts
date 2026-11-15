@@ -2,7 +2,7 @@ import jwt from "jsonwebtoken";
 import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
 
-const SECRET = process.env.GUIDE_JWT_SECRET;
+const SECRET = process.env.GUIDE_JWT_SECRET ?? process.env.NEXTAUTH_SECRET;
 export const GUIDE_COOKIE_NAME = "guide_session";
 export const GUIDE_COOKIE_MAX_AGE = 60 * 60 * 24 * 30; // 30 days
 

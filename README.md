@@ -41,6 +41,7 @@ npm install
 cp .env.example .env
 # edit .env: DATABASE_URL, NEXTAUTH_SECRET, SUPER_ADMIN_* values
 # Guest QR verification also requires GUEST_JWT_SECRET (a long random value).
+# Guide sessions use GUIDE_JWT_SECRET when set, otherwise NEXTAUTH_SECRET.
 
 npx prisma migrate dev --name init
 npx prisma db seed

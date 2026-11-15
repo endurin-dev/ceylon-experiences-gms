@@ -8,9 +8,12 @@ export async function GET() {
 
   const bookings = await prisma.booking.findMany({
     where: { guideId: guide.id },
-    include: { guest: true, hotel: true },
+    include: {
+      guest: { select: { id: true, fullName: true, phoneNumber: true, email: true } },
+      hotel: { select: { id: true, name: true, city: true, phoneNumber: true } },
+      import: { select: { id: true, fileName: true, createdAt: true } },
+    },
     orderBy: [{ checkInDate: "asc" }],
-    take: 50,
   });
 
   return NextResponse.json({ guide, bookings });

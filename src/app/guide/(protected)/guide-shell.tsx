@@ -5,17 +5,15 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Compass, UserRound, LogOut, X, Loader2 } from "lucide-react";
 
-/* Same tokens as the dashboard — kept local so this shell doesn't
-   depend on the app's light-mode brand config. */
-const BG = "#0A0B0D";
-const SURFACE = "#15171B";
-const SURFACE_RAISED = "#1B1E23";
-const BORDER = "#212429";
-const BORDER_SOFT = "#1A1D22";
-const TEXT = "#F3F1EC";
-const TEXT_SECONDARY = "#96999E";
-const TEXT_TERTIARY = "#5B5E64";
-const ACCENT = "#E3A853";
+const BG = "#EFF4FF";
+const SURFACE = "#FFFEFA";
+const SURFACE_RAISED = "#F3F6FC";
+const BORDER = "#DCE4F2";
+const BORDER_SOFT = "#DCE4F2";
+const TEXT = "#172033";
+const TEXT_SECONDARY = "#34405A";
+const TEXT_TERTIARY = "#758198";
+const ACCENT = "#4169E1";
 
 interface GuideShellProps {
   guideName: string;
@@ -46,8 +44,7 @@ function AccountSheet({
   async function handleSignOut() {
     setSigningOut(true);
     try {
-      // Adjust to match your actual auth/session teardown endpoint or server action.
-      await fetch("/api/guide/logout", { method: "POST" });
+      await fetch("/api/auth/guide-logout", { method: "POST" });
     } finally {
       router.push("/guide/login");
       router.refresh();
@@ -60,7 +57,7 @@ function AccountSheet({
         className="w-full max-w-sm rounded-t-[28px] p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-2xl sm:rounded-[28px]"
         style={{ backgroundColor: SURFACE_RAISED, border: `1px solid ${BORDER}` }}
       >
-        <div className="mx-auto mb-5 h-1.5 w-10 rounded-full bg-white/15 sm:hidden" />
+        <div className="mx-auto mb-5 h-1.5 w-10 rounded-full bg-black/10 sm:hidden" />
 
         <div className="mb-5 flex items-center justify-between">
           <p className="text-[15px] font-semibold" style={{ color: TEXT }}>
@@ -123,8 +120,8 @@ export default function GuideShell({ guideName, children }: GuideShellProps) {
 
       {/* Bottom tab bar */}
       <nav
-        className="fixed inset-x-0 bottom-0 z-40 px-4 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur-xl"
-        style={{ backgroundColor: `${BG}E6`, borderTop: `1px solid ${BORDER_SOFT}` }}
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-white/70 px-4 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 shadow-[0_-8px_28px_rgba(31,38,135,0.08)] backdrop-blur-2xl"
+        style={{ backgroundColor: "rgba(255,255,255,0.72)", borderTopColor: BORDER_SOFT }}
       >
         <div className="mx-auto flex max-w-md items-center justify-around">
           {TABS.map(({ href, label, icon: Icon }) => {
