@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
-import { ArrowLeft, FileSpreadsheet } from "lucide-react";
+import { ArrowLeft, FileSpreadsheet, Printer } from "lucide-react";
 import { BookingsTable } from "./bookings-table";
 
 export default async function ImportBookingsPage({
@@ -51,6 +51,15 @@ export default async function ImportBookingsPage({
             <span className="font-medium text-red-600 dark:text-red-400">{imp.failedRows} failed rows</span>
           )}
           {imp.duplicateRows > 0 && <span>{imp.duplicateRows} duplicates</span>}
+          {imp._count.bookings > 0 && (
+            <Link
+              href={`/bookings/imports/${imp.id}/qr-sheet`}
+              target="_blank"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 px-3 py-1.5 text-xs font-medium text-neutral-700 hover:bg-neutral-50 dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-900"
+            >
+              <Printer size={14} /> Print QR sheet
+            </Link>
+          )}
         </div>
       </div>
 

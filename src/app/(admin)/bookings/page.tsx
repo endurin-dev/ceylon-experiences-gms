@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
-import { CheckCircle2, AlertTriangle, XCircle, Loader2, FileSpreadsheet, Search, X, Eye } from "lucide-react";
+import { CheckCircle2, AlertTriangle, XCircle, Loader2, FileSpreadsheet, Search, X, Eye, Printer } from "lucide-react";
 
 const STATUS_META: Record<string, { icon: typeof CheckCircle2; className: string; label: string }> = {
   COMPLETED: { icon: CheckCircle2, className: "text-brand-600", label: "Completed" },
@@ -292,12 +292,13 @@ export default async function BookingsPage({
               <th className="px-4 py-3 font-medium">Rows</th>
               <th className="px-4 py-3 font-medium">Bookings</th>
               <th className="px-4 py-3 font-medium">Status</th>
+              <th className="px-4 py-3 font-medium">Actions</th>
             </tr>
           </thead>
           <tbody>
             {imports.length === 0 && (
               <tr>
-                <td colSpan={6} className="px-4 py-8 text-center text-neutral-500">
+                <td colSpan={7} className="px-4 py-8 text-center text-neutral-500">
                   No booking imports yet — run one from Excel Import.
                 </td>
               </tr>
@@ -331,6 +332,17 @@ export default async function BookingsPage({
                     <span className={`flex items-center gap-1.5 ${meta.className}`}>
                       <Icon size={14} /> {meta.label}
                     </span>
+                  </td>
+                  <td className="px-4 py-3">
+                    {imp._count.bookings > 0 && (
+                      <Link
+                        href={`/bookings/imports/${imp.id}/qr-sheet`}
+                        target="_blank"
+                        className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-neutral-300 px-3 py-1.5 text-xs font-medium text-neutral-700 hover:bg-neutral-50 dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-900"
+                      >
+                        <Printer size={14} /> Print QR sheet
+                      </Link>
+                    )}
                   </td>
                 </tr>
               );

@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState, useCallback, useMemo } from "react";
+import { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import Link from "next/link";
+import { QRCodeCanvas } from "qrcode.react";
 import {
   Search,
   ChevronLeft,
@@ -15,6 +16,7 @@ import {
   X,
   SlidersHorizontal,
   RotateCcw,
+  Download,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -130,6 +132,8 @@ export function BookingsTable({ importId }: { importId: string }) {
   const [data, setData] = useState<BookingsResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [qrDownloadTarget, setQrDownloadTarget] = useState<{ id: string; reference: string } | null>(null);
+  const qrCanvasRef = useRef<HTMLCanvasElement | null>(null);
 
   const [draft, setDraft] = useState<Filters>(EMPTY_FILTERS);
   const [applied, setApplied] = useState<Filters>(EMPTY_FILTERS);
@@ -207,6 +211,38 @@ export function BookingsTable({ importId }: { importId: string }) {
   useEffect(() => {
     load();
   }, [load]);
+
+  useEffect(() => {
+    if (!qrDownloadTarget) return;
+
+    const frame = window.requestAnimationFrame(() => {
+      const canvas = qrCanvasRef.current;
+      if (!canvas) {
+        setQrDownloadTarget(null);
+        return;
+      }
+
+      canvas.toBlob((blob) => {
+        if (!blob) {
+          setQrDownloadTarget(null);
+          return;
+        }
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        const safeReference =
+          qrDownloadTarget.reference
+            .replace(/[^a-z0-9-_]+/gi, "-")
+            .replace(/^-+|-+$/g, "") || "booking";
+        link.href = url;
+        link.download = `${safeReference}-qr.png`;
+        link.click();
+        URL.revokeObjectURL(url);
+        setQrDownloadTarget(null);
+      }, "image/png");
+    });
+
+    return () => window.cancelAnimationFrame(frame);
+  }, [qrDownloadTarget]);
 
   useEffect(() => {
     setPage(1);
@@ -308,6 +344,16 @@ export function BookingsTable({ importId }: { importId: string }) {
 
   return (
     <div className="space-y-4">
+      {qrDownloadTarget && (
+        <div className="fixed -left-[9999px] top-0" aria-hidden="true">
+          <QRCodeCanvas
+            ref={qrCanvasRef}
+            value={`${window.location.origin}/guest/verify/${qrDownloadTarget.id}`}
+            size={512}
+            marginSize={4}
+          />
+        </div>
+      )}
       <div className="flex items-center justify-between">
         <p className="text-sm text-neutral-500">
           {data ? `${data.total} booking${data.total === 1 ? "" : "s"} in this file` : "Loading…"}
@@ -682,12 +728,22 @@ export function BookingsTable({ importId }: { importId: string }) {
                     <StatusBadge status={b.status} />
                   </td>
                   <td className="whitespace-nowrap px-2 py-1.5 text-right">
-                    <Link
-                      href={`/bookings/${b.id}`}
-                      className="inline-flex items-center gap-1 rounded border border-neutral-300 px-1.5 py-0.5 text-[10px] font-medium text-neutral-600 hover:bg-neutral-100 dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-800"
-                    >
-                      <QrCode size={10} /> View
-                    </Link>
+                    <div className="flex justify-end gap-1">
+                      <Link
+                        href={`/bookings/${b.id}`}
+                        className="inline-flex items-center gap-1 rounded border border-neutral-300 px-1.5 py-0.5 text-[10px] font-medium text-neutral-600 hover:bg-neutral-100 dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-800"
+                      >
+                        <QrCode size={10} /> View
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => setQrDownloadTarget({ id: b.id, reference: b.bookingReference })}
+                        className="inline-flex items-center gap-1 rounded border border-neutral-300 px-1.5 py-0.5 text-[10px] font-medium text-neutral-600 hover:bg-neutral-100 dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-800"
+                        title="Download booking QR image"
+                      >
+                        <Download size={10} /> QR
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}
